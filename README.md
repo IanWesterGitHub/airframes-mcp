@@ -9,7 +9,7 @@ An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airfram
 | Tool | What it does |
 |------|--------------|
 | `find_airframe` | Looks up an aircraft by registration (`G-EUUA`) or ICAO hex address (`400A0B`). Returns its type, operator, airline, military/PIA/LADD flags and message count. |
-| `recent_messages` | Shows an aircraft's recent ACARS/VDL/HFDL messages, with optional text and label filters. Each message includes a `flightId`. |
+| `recent_messages` | Shows an aircraft's recent ACARS/VDL/HFDL messages, with optional text and label filters. Copies heard by several stations are merged, and `heardBy` lists those stations. Each message includes a `flightId`. |
 | `get_flight` | Shows one flight: callsign, aircraft, airline, route, times, gates, phase, last position and recent events. |
 | `flight_messages` | Lists all messages for one flight, newest first. |
 

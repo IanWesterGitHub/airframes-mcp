@@ -39,7 +39,8 @@ FLIGHT = {
     "latitude": 54.1,
     "longitude": -20.5,
     "altitude": 35000,
-    "events": [{"type": "takeoff", "createdAt": f"2026-12-01T09:{i:02d}:00Z"} for i in range(20)],
+    "events": [{"id": str(i), "code": "POS", "title": "Position report", "eventAt": f"2026-12-01T09:{i:02d}:00Z"}
+               for i in range(20)],
     "messages": [MESSAGE] * 40,
 }
 
@@ -78,7 +79,7 @@ async def test_recent_messages_resolves_airframe_and_trims(api):
     assert out["found"] and out["count"] == 1 and out["aircraft"]["tail"] == "C-FIUW"
     m = out["messages"][0]
     assert m["flightId"] == 555 and m["label"] == "H1"
-    assert m["station"] == {"id": 77, "ident": "EGCC-IAN"}  # no IP/uuid leaked
+    assert m["heardBy"] == ["EGCC-IAN"] and "station" not in m  # no IP/uuid leaked
     assert len(m["text"]) <= 601 and "data" not in m and "airframe" not in m
 
 
@@ -103,6 +104,7 @@ async def test_get_flight_trims_nested(api):
     assert f["departingAirport"] == {"id": 1, "icao": "EGLL", "iata": "LHR", "name": "Heathrow"}
     assert f["airframe"] == {"id": 15885, "tail": "C-FIUW", "icao": "C0173F", "icaoType": "B77W"}
     assert len(f["events"]) == 15 and "messages" not in f
+    assert f["events"][0] == {"eventAt": "2026-12-01T09:19:00Z", "code": "POS", "title": "Position report"}
 
 
 async def test_get_flight_not_found(api):
@@ -111,9 +113,27 @@ async def test_get_flight_not_found(api):
     assert out == {"found": False, "flight_id": 1}
 
 
-async def test_flight_messages_params(api):
-    route = api.get("/v1/flights/555/messages").respond(json=[MESSAGE, MESSAGE])
-    out = await call("flight_messages", {"flight_id": 555, "limit": 10, "since_hours": 12})
+async def test_flight_messages_uses_messages_endpoint(api):
+    route = api.get("/v1/messages").respond(json=[MESSAGE])
+    out = await call("flight_messages", {"flight_id": 555, "limit": 10, "hours": 12})
     q = route.calls.last.request.url.params
-    assert q["limit"] == "10" and q["sinceHours"] == "12"
-    assert out["count"] == 2
+    assert q["flight_id"] == "555" and q["limit"] == "40"
+    assert out["count"] == 1
+
+
+def _copy(station, ts, text="SAME"):
+    return {**MESSAGE, "id": hash((station, ts)), "text": text, "timestamp": ts,
+            "station": {"id": 1, "ident": station}}
+
+
+async def test_duplicates_merged_into_heard_by(api):
+    api.get("/v1/airframes/tail/C-FIUW").respond(json=AIRFRAME)
+    api.get("/v1/messages").respond(json=[
+        _copy("EGBB", "2026-12-01T10:58:03Z"),
+        _copy("EGSG", "2026-12-01T10:58:02Z"),
+        _copy("EGWU", "2026-12-01T10:57:45Z"),
+        _copy("EGBB", "2026-12-01T10:57:09Z", text="OTHER"),
+        _copy("EGBB", "2026-12-01T10:40:00Z"),  # same text, but 18 min later: a new message
+    ])
+    out = await call("recent_messages", {"identifier": "C-FIUW"})
+    assert [m["heardBy"] for m in out["messages"]] == [["EGBB", "EGSG", "EGWU"], ["EGBB"], ["EGBB"]]
