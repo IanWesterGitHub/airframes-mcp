@@ -91,7 +91,7 @@ services:
 When it starts, the airframes-mcp log should say:
 
 ```
-MCP_AUTH_TOKEN set: requests must send the token (X-API-Key, X-Auth-Token or Authorization: Bearer)
+MCP_AUTH_TOKEN set: requests must send the token (X-API-Key, X-Auth-Token, Authorization: Bearer or ?token= in the URL)
 Uvicorn running on http://0.0.0.0:8000
 ```
 
@@ -130,11 +130,24 @@ and the container log shows `401 Unauthorized`. Without the token, nobody gets i
 
 The connector then works in Claude on the web, the phone apps and Claude Desktop.
 
+## 6. Optional: add it to ChatGPT
+
+ChatGPT's custom MCP servers only offer OAuth, No Authentication or Mixed, with no way to add a request header. So put the token in the URL instead:
+
+1. In ChatGPT, open **Settings → Apps** (custom MCP servers may need Developer mode turned on under **Advanced settings**, depending on your plan) and create a custom MCP server / app.
+2. **URL:** `https://airframes-mcp.example.com/mcp?token=<your token>`
+3. **Authentication:** **No Authentication**.
+4. Create it, then try it in a chat.
+
+On Plus and Pro, custom MCP servers are read-only, which is fine: every tool here only reads.
+
+The trade-off: a token in a URL can end up in logs (Cloudflare, proxies, browser history). The service is read-only, so that's usually acceptable, but if the token leaks, change it (see below) and update both connectors.
+
 ## Good to know
 
 - **The first 401 in the logs is normal.** When you add the connector, Claude probes the server before the header is configured, then looks for OAuth settings under `/.well-known/…`. The server answers 404 there on purpose, so Claude offers "No sign in". After that you should only see `200 OK`.
 - **Remove any older local setup.** If you previously added airframes-mcp to `claude_desktop_config.json` (stdio or `mcp-remote`), remove that entry once the connector works, or Claude Desktop will show two copies of every tool.
-- **Header options.** The server accepts the token as `X-API-Key`, `X-Auth-Token` or `Authorization: Bearer <token>`, so other MCP clients can use whichever they support.
+- **Token options.** The server accepts the token as `X-API-Key`, `X-Auth-Token` or `Authorization: Bearer <token>`, or as `?token=<token>` on the URL for clients that can't set headers (such as ChatGPT). Prefer a header when the client supports one.
 - **Changing the token.** Update `MCP_AUTH_TOKEN`, redeploy the stack, then edit the connector in Claude and paste the new value.
 - **Updating.** Redeploy the stack with "pull" to get the latest image. After a new version adds tools, start a new chat to see them.
 - **Security.** The server is read-only and only serves Airframes data, but keep the token private: it protects your API key's quota. To add an extra layer, Cloudflare WAF rules or rate limiting on the hostname work as normal.

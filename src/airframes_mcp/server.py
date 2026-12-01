@@ -60,7 +60,7 @@ def main() -> None:
     import uvicorn
 
     app = BearerTokenMiddleware(server.streamable_http_app(transport_security=security, host=host), token)
-    print("MCP_AUTH_TOKEN set: requests must send the token (X-API-Key, X-Auth-Token or Authorization: Bearer)", flush=True)
+    print("MCP_AUTH_TOKEN set: requests must send the token (X-API-Key, X-Auth-Token, Authorization: Bearer or ?token= in the URL)", flush=True)
     uvicorn.run(app, host=host, port=port, log_level="info")
 
 

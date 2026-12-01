@@ -71,3 +71,22 @@ async def test_rejects_wrong_x_api_key():
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
         r = await c.post("/mcp", json=INIT, headers={**HDRS, "X-API-Key": "nope"})
     assert r.status_code == 401
+
+
+async def test_accepts_token_query_parameter():
+    """ChatGPT can't send custom headers, so the token can ride on the URL."""
+    pytest.importorskip("asgi_lifespan")
+    from asgi_lifespan import LifespanManager  # type: ignore
+    app = make_app()
+    async with LifespanManager(app) as mgr:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=mgr.app), base_url="http://t") as c:
+            r = await c.post(f"/mcp?token={TOKEN}", json=INIT, headers=HDRS)
+    assert r.status_code == 200, r.text
+
+
+async def test_rejects_wrong_token_query_parameter():
+    app = make_app()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        r1 = await c.post("/mcp?token=wrong", json=INIT, headers=HDRS)
+        r2 = await c.post("/mcp?other=" + TOKEN, json=INIT, headers=HDRS)
+    assert r1.status_code == 401 and r2.status_code == 401
