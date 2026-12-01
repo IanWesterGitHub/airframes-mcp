@@ -55,3 +55,19 @@ async def test_accepts_correct_token():
 def test_short_token_refused():
     with pytest.raises(ValueError):
         BearerTokenMiddleware(lambda *a: None, "short")
+
+
+@pytest.mark.parametrize("header", [
+    {"X-API-Key": TOKEN}, {"x-auth-token": TOKEN}, {"Authorization": f"bearer {TOKEN}"},
+])
+async def test_accepts_alternative_headers(header):
+    pytest.importorskip("asgi_lifespan")
+    r = await _post(make_app(), header)
+    assert r.status_code == 200, r.text
+
+
+async def test_rejects_wrong_x_api_key():
+    app = make_app()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        r = await c.post("/mcp", json=INIT, headers={**HDRS, "X-API-Key": "nope"})
+    assert r.status_code == 401

@@ -57,7 +57,7 @@ The server has **no authentication of its own**. Keep it on your LAN or behind T
 
 ### Exposing it to the internet (optional)
 
-To use the tools from Claude on the web or your phone without a computer at home, the server needs a public HTTPS address, for example through a Cloudflare Tunnel. **Protect it first.** Set a long random `MCP_AUTH_TOKEN` (32+ characters), and every request will then need `Authorization: Bearer <token>`:
+To use the tools from Claude on the web or your phone without a computer at home, the server needs a public HTTPS address, for example through a Cloudflare Tunnel. **Protect it first.** Set a long random `MCP_AUTH_TOKEN` (32+ characters). Every request must then carry the token as `X-API-Key: <token>`, `X-Auth-Token: <token>` or `Authorization: Bearer <token>`:
 
 ```yaml
     environment:
@@ -66,7 +66,7 @@ To use the tools from Claude on the web or your phone without a computer at home
       MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN}
 ```
 
-Then add it in Claude as a custom connector (**Customize → Connectors → Add → Custom → Web**). Use your public URL ending in `/mcp`, and under **Request headers** add `Authorization` = `Bearer <your token>`. Anyone who has the token can use your Airframes API key's quota, so keep it private. Leave `MCP_AUTH_TOKEN` unset for LAN-only instances.
+Then add it in Claude as a custom connector (**Customize → Connectors → Add → Custom → Web**). Use your public URL ending in `/mcp`. Under **Authentication** choose **No sign in**, and under **Request headers** add `x-api-key` with your token as the value. Anyone who has the token can use your Airframes API key's quota, so keep it private. Leave `MCP_AUTH_TOKEN` unset for LAN-only instances.
 
 ### Connecting Claude Desktop
 
@@ -102,7 +102,7 @@ AIRFRAMES_API_KEY=af_... MCP_TRANSPORT=http airframes-mcp  # HTTP on :8000/mcp
 | `AIRFRAMES_API_URL` | `https://api.airframes.io` | API base URL |
 | `MCP_TRANSPORT` | `stdio` | `stdio` or `http` |
 | `MCP_HOST` / `MCP_PORT` | `0.0.0.0` / `8000` | HTTP bind address |
-| `MCP_AUTH_TOKEN` | – | If set, HTTP requests must send `Authorization: Bearer <token>` (for internet-exposed instances) |
+| `MCP_AUTH_TOKEN` | – | If set, HTTP requests must send the token as `X-API-Key`, `X-Auth-Token` or `Authorization: Bearer` (for internet-exposed instances) |
 | `MCP_ALLOWED_HOSTS` | – | Comma-separated Host headers to allow (turns on DNS-rebinding protection) |
 
 ## Development

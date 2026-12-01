@@ -1,7 +1,7 @@
 """Optional shared-secret protection for the HTTP transport.
 
-When MCP_AUTH_TOKEN is set, every HTTP request must carry
-`Authorization: Bearer <token>`. Intended for instances exposed to the internet
+When MCP_AUTH_TOKEN is set, every HTTP request must carry the token in one of:
+`Authorization: Bearer <token>`, `X-API-Key: <token>` or `X-Auth-Token: <token>`. Intended for instances exposed to the internet
 (e.g. behind a Cloudflare Tunnel) and used with Claude custom connectors, which can
 send a fixed request header. Leave it unset for LAN-only instances.
 """
@@ -29,7 +29,17 @@ class BearerTokenMiddleware:
         if len(token) < 24:
             raise ValueError("MCP_AUTH_TOKEN must be at least 24 characters")
         self.app = app
-        self._expected = f"Bearer {token}".encode()
+        self._token = token.encode()
+
+    def _authorised(self, headers: dict[bytes, bytes]) -> bool:
+        auth = headers.get(b"authorization", b"")
+        if auth[:7].lower() == b"bearer " and hmac.compare_digest(auth[7:].strip(), self._token):
+            return True
+        for name in (b"x-api-key", b"x-auth-token"):
+            value = headers.get(name)
+            if value is not None and hmac.compare_digest(value.strip(), self._token):
+                return True
+        return False
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":  # lifespan etc. pass straight through
@@ -38,8 +48,7 @@ class BearerTokenMiddleware:
         if scope.get("path", "").startswith("/.well-known/"):
             await _respond(send, 404, {"error": "not_found"})
             return
-        auth = dict(scope.get("headers") or []).get(b"authorization", b"")
-        if not hmac.compare_digest(auth, self._expected):
+        if not self._authorised(dict(scope.get("headers") or [])):
             await _respond(send, 401, {"error": "unauthorized"},
                            extra=[(b"www-authenticate", b'Bearer realm="airframes-mcp"')])
             return
