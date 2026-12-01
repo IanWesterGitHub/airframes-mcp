@@ -15,7 +15,11 @@ An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airfram
 | `flight_messages` | Lists all messages for one flight, newest first. |
 | `station_status` | Shows a feeder station's status: details, equipment, last report, lifetime message count, per-feed live status (feed-gateway stations) and coverage extent. |
 | `station_messages` | Shows what a feeder station has heard recently. Can be filtered to military or civil aircraft. |
+| `station_summary` | Gives an overview of a station's activity over a period: totals, unique aircraft and flights, messages per hour, frequencies, labels, top airlines, busiest aircraft, military aircraft, signal levels and furthest positions. |
+| `search_messages` | Searches messages by keyword and/or ACARS label, across the whole network or narrowed by station, aircraft, airline, military flag or time. Can group results by flight. |
 | `station_aircraft` | Lists every aircraft a station heard in a time window, one row per aircraft (type, operator, military flag, flight numbers, message count, first and last heard). Can be filtered to military or civil aircraft. |
+
+Station and search tools take `hours`, `minutes`, or an explicit UTC window with `since`/`until` (e.g. `06:00`–`12:00`), so a busy day can be covered in slices.
 
 Message tools merge copies of the same message heard by several stations (`heardBy` lists them) and hide link-level housekeeping (`_d`, `Q0`, `SQ`) unless `include_link_messages` is set.
 

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import math
+import re
+from collections import Counter
 from typing import Any, Literal
 from urllib.parse import quote
 
@@ -17,7 +19,10 @@ from mcp.server.mcpserver import MCPServer
 from airframes_mcp.client import AirframesClient, AirframesError
 from airframes_mcp.shaping import clamp, pick
 from airframes_mcp.tools import READ_ONLY
-from airframes_mcp.tools.messages import LINK_LABELS, fetch_messages, fetch_raw_messages
+from airframes_mcp.tools.messages import (
+    LINK_LABELS, WindowError, fetch_messages, fetch_raw_messages, link_filter, resolve_window,
+    window_out,
+)
 
 STATION_FIELDS = (
     "id", "ident", "type", "status", "description", "sourceApplication", "sourceType",
@@ -41,7 +46,7 @@ async def resolve_station(api: AirframesClient, station: str) -> dict[str, Any] 
     return await api.get(f"/v1/stations/ident/{quote(s, safe='')}")
 
 
-AIRCRAFT_SCAN_PAGES = 20   # 20 x 100 messages
+SCAN_PAGES = 50   # 50 x 100 messages
 
 
 def aggregate_aircraft(rows: list[dict[str, Any]], military_filter: str = "all") -> list[dict[str, Any]]:
@@ -85,6 +90,88 @@ def aggregate_aircraft(rows: list[dict[str, Any]], military_filter: str = "all")
         row.pop("_ids", None)
         out.append({k: v for k, v in row.items() if v not in (None, [], "")})
     out.sort(key=lambda r: (-r["messages"], str(r.get("tail") or "")))
+    return out
+
+
+_AIRLINE = re.compile(r"^([A-Z]{3}|[A-Z0-9]{2})\d")
+
+
+def _coverage_note(result: dict[str, Any], rows: list[dict[str, Any]], truncated: bool) -> None:
+    if not truncated:
+        return
+    oldest = min((str(m.get("timestamp")) for m in rows if m.get("timestamp")), default=None)
+    result["truncated"] = True
+    result["coveredFrom"] = oldest
+    result["note"] = ("The scan budget ran out before the start of the window, so results cover "
+                      f"{oldest} onwards only. For the earlier part, call again with until={oldest}.")
+
+
+def summarise_station_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Compact statistics for a set of raw station messages."""
+    by_hour: Counter = Counter()
+    by_freq: Counter = Counter()
+    by_label: Counter = Counter()
+    by_type: Counter = Counter()
+    airlines: Counter = Counter()
+    flights: set[str] = set()
+    levels: list[float] = []
+    extremes: dict[str, dict[str, Any]] = {}
+    seen: set[Any] = set()
+    count = 0
+    for m in rows:
+        if m.get("label") in LINK_LABELS or m.get("id") in seen:
+            continue
+        seen.add(m.get("id"))
+        count += 1
+        ts = str(m.get("timestamp") or "")
+        if len(ts) >= 13:
+            by_hour[ts[:13] + ":00Z"] += 1
+        if m.get("frequency") is not None:
+            by_freq[str(m["frequency"])] += 1
+        if m.get("label"):
+            by_label[m["label"]] += 1
+        if m.get("sourceType"):
+            by_type[m["sourceType"]] += 1
+        fn = m.get("flightNumber")
+        if fn:
+            flights.add(fn)
+            am = _AIRLINE.match(str(fn))
+            if am:
+                airlines[am.group(1)] += 1
+        if isinstance(m.get("level"), (int, float)):
+            levels.append(float(m["level"]))
+        lat, lon = m.get("latitude"), m.get("longitude")
+        if isinstance(lat, (int, float)) and isinstance(lon, (int, float)) and (lat or lon):
+            who = {"tail": m.get("tail"), "flight": fn, "lat": round(lat, 3), "lon": round(lon, 3),
+                   "at": m.get("timestamp")}
+            for key, better in (("northmost", lambda a, b: a["lat"] > b["lat"]),
+                                ("southmost", lambda a, b: a["lat"] < b["lat"]),
+                                ("eastmost", lambda a, b: a["lon"] > b["lon"]),
+                                ("westmost", lambda a, b: a["lon"] < b["lon"])):
+                if key not in extremes or better(who, extremes[key]):
+                    extremes[key] = who
+
+    aircraft = aggregate_aircraft(rows)
+    levels.sort()
+    out: dict[str, Any] = {
+        "messages": count,
+        "uniqueAircraft": len(aircraft),
+        "uniqueFlights": len(flights),
+        "militaryAircraft": [a.get("tail") for a in aircraft if a.get("military")],
+        "messagesPerHour": dict(sorted(by_hour.items())),
+        "byFrequencyMHz": dict(by_freq.most_common()),
+        "byLinkType": dict(by_type.most_common()),
+        "topLabels": dict(by_label.most_common(10)),
+        "topAirlines": dict(airlines.most_common(10)),
+        "busiestAircraft": [
+            {k: a.get(k) for k in ("tail", "type", "flights", "messages") if a.get(k)}
+            for a in aircraft[:10]
+        ],
+    }
+    if levels:
+        out["signalLevel"] = {"min": levels[0], "median": levels[len(levels) // 2], "max": levels[-1]}
+    if extremes:
+        out["furthestPositions"] = extremes
     return out
 
 
@@ -213,39 +300,47 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         labels: str | None = None,
         military: Literal["all", "military", "civil"] = "all",
         include_link_messages: bool = False,
+        minutes: int | None = None,
+        since: str | None = None,
+        until: str | None = None,
     ) -> dict[str, Any]:
-        """Messages a feeder station has received recently, newest first.
+        """Messages a feeder station has received, newest first.
 
         Args:
             station: Numeric station id or ident (e.g. "CRANAGE01").
-            hours: How far back to look (1-168, default 1).
+            hours: How far back to look (default 1, up to 168).
             limit: Maximum messages to return (1-100, default 20).
             text: Only messages whose text contains this (case-insensitive).
             labels: Comma-separated ACARS labels to include, e.g. "H1,5Z".
             military: "military" for aircraft Airframes flags as military only, "civil" to
                 exclude them, "all" (default).
             include_link_messages: Include link-level housekeeping (_d, Q0, SQ). Default off.
+            minutes: Look back this many minutes instead of hours (e.g. 15).
+            since / until: Explicit UTC window, e.g. "2026-12-01T06:00" or "06:00" (today).
+                Overrides hours/minutes.
 
-        For "which aircraft did my station hear", use station_aircraft instead.
+        For "which aircraft did my station hear" use station_aircraft; for an overview of
+        a period use station_summary.
         """
         if not station.strip():
             return {"found": False, "error": "station is empty"}
         try:
+            start, end = resolve_window(hours, minutes, since, until, default_hours=1)
             raw = await resolve_station(api, station)
             if not isinstance(raw, dict) or not raw.get("id"):
                 return {"found": False, "station": station.strip()}
             msgs = await fetch_messages(
                 api, {"station_ids": raw["id"], "text": text, "labels": labels,
                       "aircraft": None if military == "all" else military},
-                limit=clamp(limit, 1, 100), hours=clamp(hours, 1, 168),
-                include_link_messages=include_link_messages,
+                limit=clamp(limit, 1, 100), include_link_messages=include_link_messages,
+                since=start, until=end,
             )
-        except AirframesError as e:
+        except (AirframesError, WindowError) as e:
             return {"found": False, "error": str(e)}
         return {
             "found": True,
             "station": {"id": raw["id"], "ident": raw.get("ident")},
-            "hours": clamp(hours, 1, 168),
+            "window": window_out(start, end),
             "military": military,
             "count": len(msgs),
             "messages": msgs,
@@ -257,6 +352,9 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         hours: int = 24,
         military: Literal["all", "military", "civil"] = "all",
         limit: int = 50,
+        minutes: int | None = None,
+        since: str | None = None,
+        until: str | None = None,
     ) -> dict[str, Any]:
         """Every aircraft a feeder station heard in a time window, one row per aircraft:
         registration, ICAO hex, type, operator, military flag, flight numbers, message
@@ -264,40 +362,91 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
 
         Args:
             station: Numeric station id or ident (e.g. "CRANAGE01").
-            hours: How far back to look (1-168, default 24).
+            hours: How far back to look (default 24, up to 168).
             military: "military" for aircraft Airframes flags as military only (uses the
                 API's own flag, not callsign guessing), "civil" to exclude them, "all" (default).
             limit: Maximum aircraft to return (1-200, default 50).
+            minutes: Look back this many minutes instead (e.g. 15).
+            since / until: Explicit UTC window, e.g. "06:00" to "12:00" today, or full
+                ISO times. Use these to cover a busy day in slices.
 
-        Busy stations hear thousands of messages a day; this scans up to the most recent
-        2,000. If "truncated" is true, narrow the window or use military="military".
+        Scans up to 5,000 messages. If "truncated" is true, the earliest part of the window
+        wasn't reached: "coveredFrom" shows how far back it got. Query the earlier part
+        with until=<coveredFrom>.
         """
         if not station.strip():
             return {"found": False, "error": "station is empty"}
         try:
+            start, end = resolve_window(hours, minutes, since, until)
             st = await resolve_station(api, station)
             if not isinstance(st, dict) or not st.get("id"):
                 return {"found": False, "station": station.strip()}
             rows, truncated = await fetch_raw_messages(
-                api, {"station_ids": st["id"], "aircraft": None if military == "all" else military},
-                hours=clamp(hours, 1, 168), max_pages=AIRCRAFT_SCAN_PAGES,
+                api, link_filter({"station_ids": st["id"],
+                                  "aircraft": None if military == "all" else military}, False),
+                max_pages=SCAN_PAGES, since=start, until=end,
             )
-        except AirframesError as e:
+        except (AirframesError, WindowError) as e:
             return {"found": False, "error": str(e)}
 
         aircraft = aggregate_aircraft(rows, military_filter=military)
-        out_rows = aircraft[: clamp(limit, 1, 200)]
         result: dict[str, Any] = {
             "found": True,
             "station": {"id": st["id"], "ident": st.get("ident")},
-            "hours": clamp(hours, 1, 168),
+            "window": window_out(start, end),
             "military": military,
             "messagesScanned": len(rows),
             "aircraftCount": len(aircraft),
-            "aircraft": out_rows,
+            "aircraft": aircraft[: clamp(limit, 1, 200)],
         }
-        if truncated:
-            result["truncated"] = True
-            result["note"] = ("Only the most recent messages were scanned; older aircraft in "
-                              "the window may be missing. Narrow 'hours' for a complete list.")
+        _coverage_note(result, rows, truncated)
+        return result
+
+    @mcp.tool(annotations=READ_ONLY)
+    async def station_summary(
+        station: str,
+        hours: int = 24,
+        minutes: int | None = None,
+        since: str | None = None,
+        until: str | None = None,
+        max_messages: int = 5000,
+    ) -> dict[str, Any]:
+        """Overview of a feeder station's activity over a period, in one compact answer:
+        message totals, unique aircraft and flights, messages per hour, by frequency, label
+        and link type, top airlines, busiest aircraft, military aircraft, signal levels and
+        the furthest positions heard. Ideal for "how was my station today?".
+
+        Args:
+            station: Numeric station id or ident (e.g. "CRANAGE01").
+            hours: Period to summarise (default 24, up to 168).
+            minutes: Use minutes instead (e.g. 30).
+            since / until: Explicit UTC window, e.g. since="00:00" for today so far.
+            max_messages: Scan budget (500-10,000, default 5,000). Larger takes longer and
+                uses more of the API rate limit.
+
+        Busy stations hear thousands of messages a day. If "truncated" is true, the summary
+        covers coveredFrom..to only; summarise the earlier part with until=<coveredFrom>.
+        Link-level housekeeping (_d, Q0, SQ) is excluded.
+        """
+        if not station.strip():
+            return {"found": False, "error": "station is empty"}
+        try:
+            start, end = resolve_window(hours, minutes, since, until)
+            st = await resolve_station(api, station)
+            if not isinstance(st, dict) or not st.get("id"):
+                return {"found": False, "station": station.strip()}
+            rows, truncated = await fetch_raw_messages(
+                api, link_filter({"station_ids": st["id"]}, False),
+                max_pages=clamp(max_messages, 500, 10000) // 100, since=start, until=end,
+            )
+        except (AirframesError, WindowError) as e:
+            return {"found": False, "error": str(e)}
+
+        result: dict[str, Any] = {
+            "found": True,
+            "station": {"id": st["id"], "ident": st.get("ident")},
+            "window": window_out(start, end),
+            **summarise_station_rows(rows),
+        }
+        _coverage_note(result, rows, truncated)
         return result

@@ -95,16 +95,64 @@ def dedupe(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+class WindowError(ValueError):
+    pass
+
+
+def _parse_time(value: str, now: datetime) -> datetime:
+    """Parse '2026-12-01', '2026-12-01T06:00', '2026-12-01 06:00Z' or '06:00' (today, UTC)."""
+    v = value.strip().replace(" ", "T")
+    if re.fullmatch(r"\d{1,2}:\d{2}", v):
+        h, m = (int(x) for x in v.split(":"))
+        return now.replace(hour=h, minute=m, second=0, microsecond=0)
+    try:
+        dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
+    except ValueError as e:
+        raise WindowError(f"Couldn't read time '{value}'. Use e.g. 2026-12-01T06:00 or 06:00 (UTC).") from e
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def resolve_window(
+    hours: float | None = None, minutes: int | None = None,
+    since: str | None = None, until: str | None = None, default_hours: float = 24,
+) -> tuple[datetime, datetime | None]:
+    """Work out (since, until) in UTC. since/until win; then minutes; then hours. Max 7 days."""
+    now = datetime.now(timezone.utc)
+    end = _parse_time(until, now) if until else None
+    if since:
+        start = _parse_time(since, now)
+    elif minutes:
+        start = (end or now) - timedelta(minutes=max(1, int(minutes)))
+    else:
+        start = (end or now) - timedelta(hours=max(1 / 60, float(hours or default_hours)))
+    if end and end <= start:
+        raise WindowError("'until' must be after 'since'.")
+    if (end or now) - start > timedelta(days=7):
+        raise WindowError("Windows are limited to 7 days.")
+    return start, end
+
+
+def _iso(dt: datetime) -> str:
+    return dt.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def window_out(start: datetime, end: datetime | None) -> dict[str, str]:
+    return {"from": _iso(start), "to": _iso(end) if end else "now"}
+
+
 async def fetch_raw_messages(
-    api: AirframesClient, params: dict[str, Any], hours: int, max_pages: int = MAX_PAGES,
-    stop: Any = None,
+    api: AirframesClient, params: dict[str, Any], hours: float | None = None,
+    max_pages: int = MAX_PAGES, stop: Any = None,
+    since: datetime | None = None, until: datetime | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
     """Page backwards through /v1/messages. Returns (raw rows, truncated?).
 
-    `stop(rows)` may return True to end paging early (e.g. enough merged messages).
+    The window is since..until (datetimes), or the last `hours`. `stop(rows)` may
+    return True to end paging early (e.g. enough merged messages).
     """
-    since = datetime.now(timezone.utc) - timedelta(hours=hours)
-    base = {**params, "since": since.isoformat(timespec="seconds").replace("+00:00", "Z"),
+    if since is None:
+        since = datetime.now(timezone.utc) - timedelta(hours=hours or 24)
+    base = {**params, "since": _iso(since), "until": _iso(until) if until else None,
             "limit": PAGE_SIZE}
     rows: list[dict[str, Any]] = []
     before_id = None
@@ -121,9 +169,17 @@ async def fetch_raw_messages(
     return rows, True
 
 
+def link_filter(params: dict[str, Any], include_link_messages: bool) -> dict[str, Any]:
+    """Ask the API to drop link-level housekeeping, so each page holds more real messages."""
+    if include_link_messages or params.get("labels"):
+        return params
+    return {**params, "exclude_labels": ",".join(sorted(LINK_LABELS))}
+
+
 async def fetch_messages(
-    api: AirframesClient, params: dict[str, Any], limit: int, hours: int,
+    api: AirframesClient, params: dict[str, Any], limit: int, hours: float | None = None,
     include_link_messages: bool = False,
+    since: datetime | None = None, until: datetime | None = None,
 ) -> list[dict[str, Any]]:
     """Fetch, summarise and merge messages; page until `limit` merged messages or the window ends."""
     def visible(rows):
@@ -132,7 +188,9 @@ async def fetch_messages(
             msgs = [m for m in msgs if m.get("label") not in LINK_LABELS]
         return dedupe(msgs)
 
-    rows, _ = await fetch_raw_messages(api, params, hours, stop=lambda r: len(visible(r)) > limit)
+    rows, _ = await fetch_raw_messages(
+        api, link_filter(params, include_link_messages), hours,
+        stop=lambda r: len(visible(r)) > limit, since=since, until=until)
     return visible(rows)[:limit]
 
 
@@ -187,3 +245,130 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             "count": len(msgs),
             "messages": msgs,
         }
+
+
+    @mcp.tool(annotations=READ_ONLY)
+    async def search_messages(
+        text: str | None = None,
+        labels: str | None = None,
+        station: str | None = None,
+        aircraft: str | None = None,
+        airline: str | None = None,
+        military: Literal["all", "military", "civil"] = "all",
+        hours: int = 24,
+        minutes: int | None = None,
+        since: str | None = None,
+        until: str | None = None,
+        limit: int = 20,
+        group_by_flight: bool = False,
+        include_link_messages: bool = False,
+    ) -> dict[str, Any]:
+        """Search Airframes messages by keyword and/or ACARS label, across the whole network
+        or narrowed to a station, aircraft or airline. E.g. every message mentioning "PAX"
+        today, all "MEDICAL" mentions in the last 6 hours, or label 5Z from British Airways.
+
+        Args:
+            text: Word or phrase to find in the message text (case-insensitive).
+            labels: Comma-separated ACARS labels, e.g. "H1,5Z". Need text or labels (or both).
+            station: Only messages heard by this station (id or ident, e.g. "CRANAGE01").
+            aircraft: Only this aircraft (registration or ICAO hex).
+            airline: Only this airline's flights (IATA "BA" or ICAO "BAW").
+            military: "military", "civil" or "all" (default).
+            hours / minutes / since / until: Time window (default last 24 hours; since/until
+                in UTC, e.g. "06:00" or "2026-12-01T06:00").
+            limit: Maximum results (1-100, default 20): messages, or flights when grouped.
+            group_by_flight: Return one entry per flight with its match count and up to
+                3 matching messages, instead of a flat list.
+            include_link_messages: Include link-level housekeeping (_d, Q0, SQ). Default off.
+
+        Copies heard by several stations are merged (heardBy lists them).
+        """
+        if not (text and text.strip()) and not (labels and labels.strip()):
+            return {"found": False, "error": "Give a text to search for, labels, or both."}
+        n = clamp(limit, 1, 100)
+        try:
+            start, end = resolve_window(hours, minutes, since, until)
+            params: dict[str, Any] = {"text": (text or "").strip() or None, "labels": labels,
+                                      "aircraft": None if military == "all" else military}
+            filters: dict[str, Any] = {}
+            if station:
+                from airframes_mcp.tools.stations import resolve_station
+                st = await resolve_station(api, station)
+                if not isinstance(st, dict) or not st.get("id"):
+                    return {"found": False, "error": f"Station '{station}' not found."}
+                params["station_ids"] = st["id"]
+                filters["station"] = st.get("ident")
+            if aircraft:
+                af, _, _ = await resolve_airframe(api, aircraft)
+                if not af:
+                    return {"found": False, "error": f"Aircraft '{aircraft}' not in the Airframes database."}
+                params["airframe_ids"] = af.get("id")
+                filters["aircraft"] = af.get("tail") or af.get("icao")
+            codes: set[str] = set()
+            if airline:
+                from airframes_mcp.tools.flights import airline_codes
+                codes = await airline_codes(api, airline.strip().upper())
+                filters["airline"] = sorted(codes)
+
+            def wanted(rows):
+                msgs = [summarise_message(m) for m in rows]
+                if not include_link_messages:
+                    msgs = [m for m in msgs if m.get("label") not in LINK_LABELS]
+                if codes:
+                    msgs = [m for m in msgs if _airline_of(m.get("flightNumber")) in codes]
+                return dedupe(msgs)
+
+            def enough(rows):
+                found = wanted(rows)
+                return len(group_by_flight_fn(found) if group_by_flight else found) > n
+
+            rows, truncated = await fetch_raw_messages(
+                api, link_filter(params, include_link_messages), max_pages=SEARCH_PAGES,
+                stop=enough, since=start, until=end)
+        except (AirframesError, WindowError) as e:
+            return {"found": False, "error": str(e)}
+
+        msgs = wanted(rows)
+        result: dict[str, Any] = {
+            "found": bool(msgs),
+            "query": {k: v for k, v in {"text": text, "labels": labels, "military": military
+                      if military != "all" else None, **filters}.items() if v},
+            "window": window_out(start, end),
+        }
+        if group_by_flight:
+            groups = group_by_flight_fn(msgs)
+            result.update(flightCount=len(groups[:n]), flights=groups[:n])
+        else:
+            result.update(count=len(msgs[:n]), messages=msgs[:n])
+        if truncated and len(msgs) < n:
+            result["truncated"] = True
+            result["note"] = ("Searched the most recent 1,000 matching rows only. Narrow the "
+                              "window (since/until) or add a station/aircraft to reach further back.")
+        return result
+
+
+SEARCH_PAGES = 10   # network-wide searches: up to 1,000 rows per call
+
+
+def group_by_flight_fn(msgs: list[dict[str, Any]], per_flight: int = 3) -> list[dict[str, Any]]:
+    """One entry per flight (or per aircraft when no flight id), newest first."""
+    groups: dict[Any, dict[str, Any]] = {}
+    for m in msgs:
+        key = m.get("flightId") or m.get("tail") or m.get("flightNumber") or m.get("id")
+        g = groups.get(key)
+        if g is None:
+            g = groups[key] = {k: m.get(k) for k in ("flightId", "flightNumber", "tail") if m.get(k)}
+            g.update(matches=0, lastAt=m.get("timestamp"), firstAt=m.get("timestamp"), messages=[])
+        g["matches"] += 1
+        g["firstAt"] = m.get("timestamp") or g["firstAt"]
+        if len(g["messages"]) < per_flight:
+            g["messages"].append({k: v for k, v in m.items() if k not in ("flightId", "flightNumber", "tail")})
+    return list(groups.values())
+
+
+_AIRLINE_PREFIX = re.compile(r"^([A-Z]{3}|[A-Z0-9]{2})\d")
+
+
+def _airline_of(flight_number: Any) -> str | None:
+    m = _AIRLINE_PREFIX.match(str(flight_number or ""))
+    return m.group(1) if m else None

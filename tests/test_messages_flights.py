@@ -64,7 +64,8 @@ async def test_all_tools_registered_read_only():
     async with Client(server) as client:
         tools = {t.name: t for t in (await client.list_tools()).tools}
     assert set(tools) == {"find_airframe", "recent_messages", "find_flight", "get_flight",
-                          "flight_messages", "station_status", "station_messages", "station_aircraft"}
+                          "flight_messages", "station_status", "station_messages", "station_aircraft",
+                          "station_summary", "search_messages"}
     assert all(t.annotations.read_only_hint for t in tools.values())
 
 
