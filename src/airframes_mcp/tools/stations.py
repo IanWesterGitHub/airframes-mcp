@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import math
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote
 
 from mcp.server.mcpserver import MCPServer
@@ -31,9 +31,6 @@ FEED_FIELDS = (
     "openedAt", "connectedAt", "reconnects", "rttMs", "clockSynced", "closedAt", "closeReason",
 )
 
-EARTH_RADIUS_NM = 3440.065
-
-
 async def resolve_station(api: AirframesClient, station: str) -> dict[str, Any] | None:
     """Find a station by numeric id or by ident (e.g. CRANAGE01)."""
     s = station.strip()
@@ -42,16 +39,6 @@ async def resolve_station(api: AirframesClient, station: str) -> dict[str, Any] 
         if found:
             return found
     return await api.get(f"/v1/stations/ident/{quote(s, safe='')}")
-
-
-def _distance_bearing(lat1: float, lon1: float, lat2: float, lon2: float) -> tuple[float, float]:
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dl = math.radians(lon2 - lon1)
-    a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    dist = 2 * EARTH_RADIUS_NM * math.asin(min(1.0, math.sqrt(a)))
-    y = math.sin(dl) * math.cos(p2)
-    x = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl)
-    return dist, (math.degrees(math.atan2(y, x)) + 360) % 360
 
 
 def _points(geo: Any):
@@ -70,31 +57,26 @@ def _points(geo: Any):
                 yield from _points(item)
 
 
-_COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-
-
-def summarise_coverage(geo: Any, lat: float | None, lon: float | None) -> dict[str, Any] | None:
-    """Reduce a coverage polygon to max range overall and per compass sector (approximate:
-    measured from the station's fuzzed location)."""
-    if lat is None or lon is None:
+def summarise_coverage(geo: Any) -> dict[str, Any] | None:
+    """Reduce a coverage polygon to its extent: the furthest north/south/east/west
+    positions heard, and the area's size. Independent of the station's own location,
+    which Airframes hides."""
+    pts = [(lon, lat) for lon, lat in _points(geo) if -180 <= lon <= 180 and -90 <= lat <= 90]
+    if not pts:
         return None
-    best: dict[str, float] = {}
-    overall = (0.0, 0.0)
-    n = 0
-    for plon, plat in _points(geo):
-        n += 1
-        dist, brg = _distance_bearing(lat, lon, plat, plon)
-        sector = _COMPASS[int(((brg + 22.5) % 360) // 45)]
-        best[sector] = max(best.get(sector, 0.0), dist)
-        if dist > overall[0]:
-            overall = (dist, brg)
-    if n == 0:
-        return None
+    lons = [p[0] for p in pts]
+    lats = [p[1] for p in pts]
+    mid_lat = math.radians((max(lats) + min(lats)) / 2)
+    ns_nm = (max(lats) - min(lats)) * 60
+    ew_nm = (max(lons) - min(lons)) * 60 * math.cos(mid_lat)
     return {
-        "maxRangeNm": round(overall[0]),
-        "maxRangeBearing": round(overall[1]),
-        "maxRangeNmBySector": {s: round(best[s]) for s in _COMPASS if s in best},
-        "note": "Approximate: measured from the station's fuzzed (public) location.",
+        "northmostLat": round(max(lats), 3),
+        "southmostLat": round(min(lats), 3),
+        "eastmostLon": round(max(lons), 3),
+        "westmostLon": round(min(lons), 3),
+        "spanNorthSouthNm": round(ns_nm),
+        "spanEastWestNm": round(ew_nm),
+        "points": len(pts),
     }
 
 
@@ -119,13 +101,17 @@ async def _optional(coro):
 
 def register(mcp: MCPServer, api: AirframesClient) -> None:
     @mcp.tool(annotations=READ_ONLY)
-    async def station_status(station: str) -> dict[str, Any]:
+    async def station_status(
+        station: str, coverage_window: Literal["1hour", "24hours"] = "24hours"
+    ) -> dict[str, Any]:
         """Status of an Airframes feeder station: details and equipment, last report,
-        lifetime and 24-hour message counts, live per-feed status (mode, frequencies,
-        state, last message, reconnects) and approximate coverage range.
+        lifetime message count, live per-feed status (mode, frequencies, state, last
+        message, reconnects; for feed-gateway stations) and coverage extent: the furthest
+        north/south/east/west aircraft positions it heard.
 
         Args:
             station: Numeric station id (e.g. "237370317") or station ident (e.g. "CRANAGE01").
+            coverage_window: "24hours" (default) or "1hour".
 
         Only the station's fuzzed public location is used; IP addresses, exact positions
         and owner details are never returned.
@@ -140,36 +126,35 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             return {"found": False, "station": station.strip()}
 
         sid = raw["id"]
-        lat, lon = raw.get("fuzzedLatitude"), raw.get("fuzzedLongitude")
         out: dict[str, Any] = {"found": True, "station": pick(raw, STATION_FIELDS)}
+        lat, lon = raw.get("fuzzedLatitude"), raw.get("fuzzedLongitude")
         if lat is not None and lon is not None:
-            out["station"]["fuzzedLocation"] = {"lat": lat, "lon": lon}
+            out["station"]["publicLocation"] = {
+                "lat": lat, "lon": lon,
+                "note": "Fuzzed by Airframes for privacy; often a nearby city centre, not the real site.",
+            }
 
-        (feeds, feeds_err), (counts, counts_err) = await asyncio.gather(
+        (feeds, feeds_err), (cov, cov_err) = await asyncio.gather(
             _optional(api.get(f"/v1/stations/{sid}/feeds")),
-            _optional(api.get("/v1/stations/counts_24_hours")),
+            _optional(api.get(f"/v1/stations/{sid}/coverage", {"timeFilter": coverage_window})),
         )
 
-        if isinstance(counts, list):
-            row = next((c for c in counts if isinstance(c, dict) and c.get("station_id") == sid), None)
-            out["messagesLast24h"] = row.get("messages_count") if row else 0
-        elif counts_err:
-            out["messagesLast24h"] = {"unavailable": counts_err}
-
-        if isinstance(feeds, dict):
-            out["feeds"] = {
-                "connected": feeds.get("connected"),
-                "at": feeds.get("at"),
-                "feeds": [_feed(f) for f in feeds.get("feeds") or [] if isinstance(f, dict)],
-            }
+        feed_list = [_feed(f) for f in (feeds or {}).get("feeds") or [] if isinstance(f, dict)] \
+            if isinstance(feeds, dict) else []
+        if feed_list or (isinstance(feeds, dict) and feeds.get("connected")):
+            out["feeds"] = {"connected": feeds.get("connected"), "at": feeds.get("at"), "feeds": feed_list}
         elif feeds_err:
             out["feeds"] = {"unavailable": feeds_err}
         else:
-            out["feeds"] = {"note": "No feed-gateway status (station may feed via UDP/TCP instead)."}
+            out["feeds"] = {"note": "No feed-gateway status. This station sends data directly "
+                                    "(e.g. acarsdec/dumpvdl2 over UDP), so per-feed status isn't reported; "
+                                    "lastReportAt shows it is alive."}
 
-        coverage = summarise_coverage(raw.get("coverage"), lat, lon)
+        coverage = summarise_coverage(cov) or summarise_coverage(raw.get("coverage"))
         if coverage:
-            out["coverage"] = coverage
+            out["coverage"] = {"window": coverage_window, **coverage}
+        elif cov_err:
+            out["coverage"] = {"unavailable": cov_err}
         return out
 
     @mcp.tool(annotations=READ_ONLY)

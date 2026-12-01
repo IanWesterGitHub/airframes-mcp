@@ -12,7 +12,7 @@ An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airfram
 | `recent_messages` | Shows an aircraft's recent ACARS/VDL/HFDL messages, with optional text and label filters. Copies heard by several stations are merged, and `heardBy` lists those stations. Each message includes a `flightId`. |
 | `get_flight` | Shows one flight: callsign, aircraft, airline, route, times, gates, phase, last position and recent events. |
 | `flight_messages` | Lists all messages for one flight, newest first. |
-| `station_status` | Shows a feeder station's status: details, equipment, last report, lifetime and 24-hour message counts, per-feed live status and approximate coverage range. |
+| `station_status` | Shows a feeder station's status: details, equipment, last report, lifetime message count, per-feed live status (feed-gateway stations) and coverage extent. |
 | `station_messages` | Shows what a feeder station has heard recently. |
 
 **Privacy:** the station tools never return a station's IP address, exact coordinates or owner details, only the fuzzed location that Airframes shows publicly.

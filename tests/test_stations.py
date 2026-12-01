@@ -39,9 +39,6 @@ FEEDS = {"stationId": 237370317, "connected": True, "at": "2026-12-01T11:10:05Z"
     {"mode": "vdl2", "label": "VDL2 136.975", "state": "live", "frequenciesHz": [136975000, 136725000],
      "lastMessageAt": "2026-12-01T11:09:58Z", "messages": 4821, "reconnects": 1, "upMs": 36_000_000}]}
 
-COUNTS = [{"station_id": 1, "ident": "OTHER", "messages_count": 5},
-          {"station_id": 237370317, "ident": "CRANAGE01", "messages_count": 3456}]
-
 
 @pytest.fixture
 def api():
@@ -60,34 +57,44 @@ async def call(tool, args):
 async def test_station_status_by_id(api):
     api.get("/v1/stations/237370317").respond(json=STATION)
     api.get("/v1/stations/237370317/feeds").respond(json=FEEDS)
-    api.get("/v1/stations/counts_24_hours").respond(json=COUNTS)
+    cov_route = api.get("/v1/stations/237370317/coverage").respond(json=STATION["coverage"])
     out = await call("station_status", {"station": "237370317"})
 
     assert out["found"] and out["station"]["ident"] == "CRANAGE01"
-    assert out["messagesLast24h"] == 3456
+    assert cov_route.calls.last.request.url.params["timeFilter"] == "24hours"
     feed = out["feeds"]["feeds"][0]
     assert feed["frequenciesMHz"] == [136.975, 136.725] and feed["uptimeHours"] == 10.0
     cov = out["coverage"]
-    assert 115 < cov["maxRangeNm"] < 135 and cov["maxRangeNmBySector"]["N"] == 60
+    assert cov["northmostLat"] == 54.2 and cov["southmostLat"] == 51.8
+    assert cov["westmostLon"] == -4.9 and cov["spanNorthSouthNm"] == 144
+
+
+async def test_udp_station_gets_helpful_feeds_note(api):
+    api.get("/v1/stations/237370317").respond(json=STATION)
+    api.get("/v1/stations/237370317/feeds").respond(json={"stationId": 237370317, "connected": False,
+                                                           "at": None, "feeds": []})
+    api.get("/v1/stations/237370317/coverage").respond(json={})
+    out = await call("station_status", {"station": "237370317"})
+    assert "sends data directly" in out["feeds"]["note"]
 
 
 async def test_station_status_never_leaks_private_fields(api):
     api.get("/v1/stations/237370317").respond(json=STATION)
     api.get("/v1/stations/237370317/feeds").respond(json=FEEDS)
-    api.get("/v1/stations/counts_24_hours").respond(json=COUNTS)
+    api.get("/v1/stations/237370317/coverage").respond(json=STATION["coverage"])
     out = json.dumps(await call("station_status", {"station": "237370317"}))
     for secret in ("81.2.3.4", "53.2001", "-2.3802", "ian@example.com", "username", "geoip", "huge"):
         assert secret not in out, secret
-    assert '"fuzzedLocation": {"lat": 53.2, "lon": -2.4}' in out
+    assert '"publicLocation": {"lat": 53.2, "lon": -2.4' in out
 
 
 async def test_station_status_by_ident_and_optional_failures(api):
     api.get("/v1/stations/ident/CRANAGE01").respond(json={**STATION, "coverage": None})
     api.get("/v1/stations/237370317/feeds").respond(401)
-    api.get("/v1/stations/counts_24_hours").respond(500)
+    api.get("/v1/stations/237370317/coverage").respond(500)
     out = await call("station_status", {"station": "CRANAGE01"})
     assert out["found"] and "401" in out["feeds"]["unavailable"]
-    assert "unavailable" in out["messagesLast24h"] and "coverage" not in out
+    assert "500" in out["coverage"]["unavailable"]
 
 
 async def test_station_not_found(api):
