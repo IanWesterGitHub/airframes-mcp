@@ -13,6 +13,6 @@ READ_ONLY = ToolAnnotations(
 
 def all_modules():
     # Imported here to avoid a circular import (modules import READ_ONLY from this package).
-    from airframes_mcp.tools import airframes, flights, messages
+    from airframes_mcp.tools import airframes, flights, messages, stations
 
-    return [airframes, messages, flights]
+    return [airframes, messages, flights, stations]

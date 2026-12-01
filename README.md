@@ -12,6 +12,10 @@ An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airfram
 | `recent_messages` | Shows an aircraft's recent ACARS/VDL/HFDL messages, with optional text and label filters. Copies heard by several stations are merged, and `heardBy` lists those stations. Each message includes a `flightId`. |
 | `get_flight` | Shows one flight: callsign, aircraft, airline, route, times, gates, phase, last position and recent events. |
 | `flight_messages` | Lists all messages for one flight, newest first. |
+| `station_status` | Shows a feeder station's status: details, equipment, last report, lifetime and 24-hour message counts, per-feed live status and approximate coverage range. |
+| `station_messages` | Shows what a feeder station has heard recently. |
+
+**Privacy:** the station tools never return a station's IP address, exact coordinates or owner details, only the fuzzed location that Airframes shows publicly.
 
 Some endpoints may need an API key. Without one, those tools say so clearly instead of failing.
 
@@ -93,12 +97,11 @@ pytest
 
 The tests mock the Airframes API, so you don't need a key to run them.
 
-Tools are grouped by topic in `src/airframes_mcp/tools/` (`airframes.py`, `messages.py`, `flights.py`). Each file has a `register(mcp, api)` function. To add a group, create a new file and list it in `tools/__init__.py`. On every push, GitHub Actions runs the tests, then builds and publishes the multi-arch image to GHCR.
+Tools are grouped by topic in `src/airframes_mcp/tools/` (`airframes.py`, `messages.py`, `flights.py`, `stations.py`). Each file has a `register(mcp, api)` function. To add a group, create a new file and list it in `tools/__init__.py`. On every push, GitHub Actions runs the tests, then builds and publishes the multi-arch image to GHCR.
 
 ## Roadmap
 
 - Active flights in an area or at an airport
-- Station status (feeds, 24h message counts, coverage)
 - ACARS message decoding
 
 Ideas and pull requests are welcome.

@@ -63,7 +63,8 @@ async def test_all_tools_registered_read_only():
     server = build_server(AirframesClient(api_key="x", base_url=BASE))
     async with Client(server) as client:
         tools = {t.name: t for t in (await client.list_tools()).tools}
-    assert set(tools) == {"find_airframe", "recent_messages", "get_flight", "flight_messages"}
+    assert set(tools) == {"find_airframe", "recent_messages", "get_flight", "flight_messages",
+                          "station_status", "station_messages"}
     assert all(t.annotations.read_only_hint for t in tools.values())
 
 

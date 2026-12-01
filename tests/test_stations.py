@@ -1,0 +1,105 @@
+"""Tests for station_status and station_messages, including that private fields never leak."""
+
+import json
+
+import pytest
+import respx
+from mcp.client.client import Client
+
+from airframes_mcp.client import AirframesClient
+from airframes_mcp.server import build_server
+
+BASE = "https://api.test"
+
+STATION = {
+    "id": 237370317,
+    "ident": "CRANAGE01",
+    "type": "airframes",
+    "status": "active",
+    "sourceApplication": "dumpvdl2",
+    "sourceType": "vdl2",
+    "equipmentSdr": "RTL-SDR Blog V4",
+    "nearestAirportIcao": "EGCC",
+    "messagesCount": 1234567,
+    "lastReportAt": "2026-12-01T11:10:00Z",
+    # private fields that must never be returned
+    "ipAddress": "81.2.3.4",
+    "latitude": 53.2001, "longitude": -2.3802,
+    "userLatitude": 53.2001, "userLongitude": -2.3802,
+    "geoipLatitude": 53.1, "geoipLongitude": -2.2,
+    "user": {"id": 9, "username": "ian", "email": "ian@example.com"},
+    "fuzzedLatitude": 53.2, "fuzzedLongitude": -2.4,
+    # coverage: a point ~60nm due north and ~120nm due south-west-ish
+    "coverage": {"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": {
+        "type": "Polygon", "coordinates": [[[-2.4, 54.2], [-4.9, 51.8], [-1.0, 53.0], [-2.4, 54.2]]]}}]},
+    "circles": {"huge": "x" * 5000},
+}
+
+FEEDS = {"stationId": 237370317, "connected": True, "at": "2026-12-01T11:10:05Z", "feeds": [
+    {"mode": "vdl2", "label": "VDL2 136.975", "state": "live", "frequenciesHz": [136975000, 136725000],
+     "lastMessageAt": "2026-12-01T11:09:58Z", "messages": 4821, "reconnects": 1, "upMs": 36_000_000}]}
+
+COUNTS = [{"station_id": 1, "ident": "OTHER", "messages_count": 5},
+          {"station_id": 237370317, "ident": "CRANAGE01", "messages_count": 3456}]
+
+
+@pytest.fixture
+def api():
+    with respx.mock(base_url=BASE, assert_all_called=False) as mock:
+        yield mock
+
+
+async def call(tool, args):
+    server = build_server(AirframesClient(api_key="af_test", base_url=BASE))
+    async with Client(server) as client:
+        result = await client.call_tool(tool, args)
+    assert not result.is_error, result
+    return result.structured_content
+
+
+async def test_station_status_by_id(api):
+    api.get("/v1/stations/237370317").respond(json=STATION)
+    api.get("/v1/stations/237370317/feeds").respond(json=FEEDS)
+    api.get("/v1/stations/counts_24_hours").respond(json=COUNTS)
+    out = await call("station_status", {"station": "237370317"})
+
+    assert out["found"] and out["station"]["ident"] == "CRANAGE01"
+    assert out["messagesLast24h"] == 3456
+    feed = out["feeds"]["feeds"][0]
+    assert feed["frequenciesMHz"] == [136.975, 136.725] and feed["uptimeHours"] == 10.0
+    cov = out["coverage"]
+    assert 115 < cov["maxRangeNm"] < 135 and cov["maxRangeNmBySector"]["N"] == 60
+
+
+async def test_station_status_never_leaks_private_fields(api):
+    api.get("/v1/stations/237370317").respond(json=STATION)
+    api.get("/v1/stations/237370317/feeds").respond(json=FEEDS)
+    api.get("/v1/stations/counts_24_hours").respond(json=COUNTS)
+    out = json.dumps(await call("station_status", {"station": "237370317"}))
+    for secret in ("81.2.3.4", "53.2001", "-2.3802", "ian@example.com", "username", "geoip", "huge"):
+        assert secret not in out, secret
+    assert '"fuzzedLocation": {"lat": 53.2, "lon": -2.4}' in out
+
+
+async def test_station_status_by_ident_and_optional_failures(api):
+    api.get("/v1/stations/ident/CRANAGE01").respond(json={**STATION, "coverage": None})
+    api.get("/v1/stations/237370317/feeds").respond(401)
+    api.get("/v1/stations/counts_24_hours").respond(500)
+    out = await call("station_status", {"station": "CRANAGE01"})
+    assert out["found"] and "401" in out["feeds"]["unavailable"]
+    assert "unavailable" in out["messagesLast24h"] and "coverage" not in out
+
+
+async def test_station_not_found(api):
+    api.get("/v1/stations/ident/NOPE").respond(200, content=b"null")
+    out = await call("station_status", {"station": "NOPE"})
+    assert out == {"found": False, "station": "NOPE"}
+
+
+async def test_station_messages(api):
+    api.get("/v1/stations/237370317").respond(json=STATION)
+    route = api.get("/v1/messages").respond(json=[{"id": 1, "label": "H1", "text": "HELLO",
+        "timestamp": "2026-12-01T11:00:00Z", "station": {"id": 237370317, "ident": "CRANAGE01"}}])
+    out = await call("station_messages", {"station": "237370317", "hours": 2})
+    assert route.calls.last.request.url.params["station_ids"] == "237370317"
+    assert out["count"] == 1 and out["messages"][0]["heardBy"] == ["CRANAGE01"]
