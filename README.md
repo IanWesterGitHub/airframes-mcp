@@ -1,0 +1,102 @@
+# airframes-mcp
+
+An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airframes.io](https://airframes.io) API. It lets AI assistants such as Claude look up aircraft and ACARS data that Airframes feeders collect.
+
+> **Status: early MVP.** Only one tool is available so far, and it is read-only. The Airframes API is still pre-release, so its endpoints may change. This project has no connection to Airframes.io and is not endorsed by it.
+
+## Tools
+
+| Tool | What it does |
+|------|--------------|
+| `find_airframe` | Looks up an aircraft by registration (`G-EUUA`) or ICAO hex address (`400A0B`). Returns its type, operator, airline, military/PIA/LADD flags and message count. |
+
+## What you need
+
+- An **Airframes API key**. If you feed Airframes, you can usually get one free. Email `api@airframes.io` with your station ID; the station must have been feeding for at least 7 days.
+- Docker, or Python 3.11+.
+
+Your key stays with you. It goes in an environment variable on your own machine and is never baked into the image.
+
+## Run it with Docker (recommended)
+
+The image is built for both `amd64` (most NAS boxes and PCs) and `arm64` (Raspberry Pi 4/5, Apple Silicon).
+
+### As a long-running service (NAS / Dockhand / Portainer)
+
+Create a stack from `compose.yaml`:
+
+```yaml
+services:
+  airframes-mcp:
+    image: ghcr.io/ianwestergithub/airframes-mcp:latest
+    container_name: airframes-mcp
+    restart: unless-stopped
+    environment:
+      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY}
+      MCP_TRANSPORT: http
+    ports:
+      - "8765:8000"
+```
+
+Put your key in the stack's environment (`.env`) as `AIRFRAMES_API_KEY=...`. The MCP endpoint is then at `http://<your-host>:8765/mcp`.
+
+The server has **no authentication of its own**. Keep it on your LAN or behind Tailscale/a VPN, and don't expose it to the internet. If you want Host-header checking, set `MCP_ALLOWED_HOSTS` (for example `nas.local:*,192.168.1.10:*`).
+
+### Connecting Claude Desktop
+
+**Local (stdio)**. Claude Desktop starts the container itself. Add this to `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "airframes": {
+      "command": "docker",
+      "args": ["run", "--rm", "-i", "-e", "AIRFRAMES_API_KEY", "ghcr.io/ianwestergithub/airframes-mcp:latest"],
+      "env": { "AIRFRAMES_API_KEY": "af_your_key_here" }
+    }
+  }
+}
+```
+
+**Remote (HTTP)**. If the service is running on your NAS, add it in Claude as a custom connector at `http://<your-host>:8765/mcp`. An HTTPS URL may be required, depending on your client; a reverse proxy or Tailscale Serve can provide one.
+
+## Run it with Python
+
+```bash
+pip install git+https://github.com/IanWesterGitHub/airframes-mcp
+AIRFRAMES_API_KEY=af_... airframes-mcp                     # stdio
+AIRFRAMES_API_KEY=af_... MCP_TRANSPORT=http airframes-mcp  # HTTP on :8000/mcp
+```
+
+## Configuration
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `AIRFRAMES_API_KEY` | – | Your Airframes API key |
+| `AIRFRAMES_API_URL` | `https://api.airframes.io` | API base URL |
+| `MCP_TRANSPORT` | `stdio` | `stdio` or `http` |
+| `MCP_HOST` / `MCP_PORT` | `0.0.0.0` / `8000` | HTTP bind address |
+| `MCP_ALLOWED_HOSTS` | – | Comma-separated Host headers to allow (turns on DNS-rebinding protection) |
+
+## Development
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+pytest
+```
+
+The tests mock the Airframes API, so you don't need a key to run them. On every push, GitHub Actions runs the tests, then builds and publishes the multi-arch image to GHCR.
+
+## Roadmap
+
+- Flight details and decoded ACARS messages for a flight
+- Active flights in an area
+- Station status (feeds, 24h message counts, coverage)
+- ACARS message decoding
+
+Ideas and pull requests are welcome.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
