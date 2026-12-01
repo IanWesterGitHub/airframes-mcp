@@ -66,7 +66,9 @@ To use the tools from Claude on the web or your phone without a computer at home
       MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN}
 ```
 
-Then add it in Claude as a custom connector (**Customize → Connectors → Add → Custom → Web**). Use your public URL ending in `/mcp`. Under **Authentication** choose **No sign in**, and under **Request headers** add `x-api-key` with your token as the value. Anyone who has the token can use your Airframes API key's quota, so keep it private. Leave `MCP_AUTH_TOKEN` unset for LAN-only instances.
+Then add it in Claude as a custom connector. **[Step-by-step guide: Cloudflare Tunnel + Claude custom connector](docs/remote-access-cloudflare-tunnel.md)**.
+
+In short: use your public URL ending in `/mcp`. Under **Authentication** choose **No sign in**, and under **Request headers** add `x-api-key` with your token as the value. Anyone who has the token can use your Airframes API key's quota, so keep it private. Leave `MCP_AUTH_TOKEN` unset for LAN-only instances.
 
 ### Connecting Claude Desktop
 
