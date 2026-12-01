@@ -69,7 +69,7 @@ def _merge_key(m: dict[str, Any]) -> tuple[tuple, int]:
     """Key and time window used to decide whether two rows are copies of one message."""
     text = m.get("text")
     if isinstance(text, str) and text.strip():
-        return ("text", m.get("label"), _BLOCK_PREFIX.sub("", text.strip())), DUP_WINDOW_S
+        return ("text", m.get("label"), _BLOCK_PREFIX.sub("", text.strip()).strip()), DUP_WINDOW_S
     who = m.get("tail") or m.get("flightId") or m.get("flightNumber")
     return ("ack", who, m.get("label"), m.get("frequency"), m.get("linkDirection")), ACK_WINDOW_S
 

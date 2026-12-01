@@ -17,6 +17,7 @@ An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airfram
 | `station_messages` | Shows what a feeder station has heard recently. Can be filtered to military or civil aircraft. |
 | `station_summary` | Gives an overview of a station's activity over a period: totals, unique aircraft and flights, messages per hour, frequencies, labels, top airlines, busiest aircraft, military aircraft, signal levels and furthest positions. |
 | `search_messages` | Searches messages by keyword and/or ACARS label, across the whole network or narrowed by station, aircraft, airline, military flag or time. Can group results by flight. |
+| `find_alerts` | Finds alert-worthy messages (emergency, medical, diversion, fire/smoke, security, severe weather) across the network, a station or an aircraft, acarshub-style. Matches whole words and shows which keywords hit. Custom keyword lists are supported. |
 | `station_aircraft` | Lists every aircraft a station heard in a time window, one row per aircraft (type, operator, military flag, flight numbers, message count, first and last heard). Can be filtered to military or civil aircraft. |
 
 Station and search tools take `hours`, `minutes`, or an explicit UTC window with `since`/`until` (e.g. `06:00`–`12:00`), so a busy day can be covered in slices.
@@ -127,7 +128,7 @@ pytest
 
 The tests mock the Airframes API, so you don't need a key to run them.
 
-Tools are grouped by topic in `src/airframes_mcp/tools/` (`airframes.py`, `messages.py`, `flights.py`, `stations.py`). Each file has a `register(mcp, api)` function. To add a group, create a new file and list it in `tools/__init__.py`. On every push, GitHub Actions runs the tests, then builds and publishes the multi-arch image to GHCR.
+Tools are grouped by topic in `src/airframes_mcp/tools/` (`airframes.py`, `messages.py`, `flights.py`, `stations.py`, `alerts.py`). Each file has a `register(mcp, api)` function. To add a group, create a new file and list it in `tools/__init__.py`. On every push, GitHub Actions runs the tests, then builds and publishes the multi-arch image to GHCR.
 
 ## Roadmap
 
