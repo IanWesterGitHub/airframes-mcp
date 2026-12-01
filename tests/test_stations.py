@@ -43,6 +43,7 @@ FEEDS = {"stationId": 237370317, "connected": True, "at": "2026-12-01T11:10:05Z"
 @pytest.fixture
 def api():
     with respx.mock(base_url=BASE, assert_all_called=False) as mock:
+        mock.get("/v1/messages").respond(json=[])   # default: no messages in the last hour
         yield mock
 
 
@@ -82,10 +83,35 @@ async def test_station_status_never_leaks_private_fields(api):
     api.get("/v1/stations/237370317").respond(json=STATION)
     api.get("/v1/stations/237370317/feeds").respond(json=FEEDS)
     api.get("/v1/stations/237370317/coverage").respond(json=STATION["coverage"])
-    out = json.dumps(await call("station_status", {"station": "237370317"}))
-    for secret in ("81.2.3.4", "53.2001", "-2.3802", "ian@example.com", "username", "geoip", "huge"):
-        assert secret not in out, secret
-    assert '"publicLocation": {"lat": 53.2, "lon": -2.4' in out
+    out = await call("station_status", {"station": "237370317"})
+    text = json.dumps(out)
+    for secret in ("81.2.3.4", "ian@example.com", "username", "geoip", "userLatitude", "huge", "53.1"):
+        assert secret not in text, secret
+    # Privacy off + owner-set: Airframes publishes the exact position, so we show it, labelled.
+    pos = out["station"]["position"]
+    assert pos["lat"] == 53.2001 and pos["kind"] == "owner-set" and pos["privacyOn"] is False
+
+
+async def test_station_position_kinds(api):
+    for extra, kind, lat in (
+        ({"useFuzzedLocation": True, "latitude": 53.2, "longitude": -2.4}, "fuzzed", 53.2),
+        ({"latitude": 53.1, "longitude": -2.2, "userLatitude": None, "userLongitude": None}, "geoip", 53.1),
+    ):
+        api.get("/v1/stations/237370317").respond(json={**STATION, **extra})
+        api.get("/v1/stations/237370317/feeds").respond(json=FEEDS)
+        api.get("/v1/stations/237370317/coverage").respond(json={})
+        pos = (await call("station_status", {"station": "237370317"}))["station"]["position"]
+        assert pos["kind"] == kind and pos["lat"] == lat
+
+
+async def test_station_status_messages_last_hour(api):
+    api.get("/v1/stations/237370317").respond(json=STATION)
+    api.get("/v1/stations/237370317/feeds").respond(json=FEEDS)
+    api.get("/v1/stations/237370317/coverage").respond(json={})
+    route = api.get("/v1/messages").respond(json=[{"id": i, "label": "H1"} for i in range(37)])
+    out = await call("station_status", {"station": "237370317"})
+    assert out["messagesLastHour"] == 37
+    assert route.calls.last.request.url.params["station_ids"] == "237370317"
 
 
 async def test_station_status_by_ident_and_optional_failures(api):

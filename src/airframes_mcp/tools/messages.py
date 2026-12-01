@@ -270,6 +270,8 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         limit: int = 20,
         group_by_flight: bool = False,
         include_link_messages: bool = False,
+        exclude_labels: str | None = None,
+        exclude_text: str | None = None,
     ) -> dict[str, Any]:
         """Search Airframes messages by keyword and/or ACARS label, across the whole network
         or narrowed to a station, aircraft or airline. E.g. every message mentioning "PAX"
@@ -288,6 +290,10 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             group_by_flight: Return one entry per flight with its match count and up to
                 3 matching messages, instead of a flat list.
             include_link_messages: Include link-level housekeeping (_d, Q0, SQ). Default off.
+            exclude_labels: Comma-separated labels to drop, e.g. "C1" (dangerous-goods
+                summaries that mention "MEDICAL USE").
+            exclude_text: Comma-separated phrases; messages containing any are dropped,
+                e.g. "MEDICAL USE,TEST MSG".
 
         Copies heard by several stations are merged (heardBy lists them).
         """
@@ -318,8 +324,10 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
                 codes = await airline_codes(api, airline.strip().upper())
                 filters["airline"] = sorted(codes)
 
+            drop = excluder(exclude_text)
+
             def wanted(rows):
-                msgs = [summarise_message(m) for m in rows]
+                msgs = [summarise_message(m) for m in rows if not drop(m)]
                 if not include_link_messages:
                     msgs = [m for m in msgs if m.get("label") not in LINK_LABELS]
                 if codes:
@@ -331,8 +339,8 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
                 return len(group_by_flight_fn(found) if group_by_flight else found) > n
 
             rows, truncated = await fetch_raw_messages(
-                api, link_filter(params, include_link_messages), max_pages=SEARCH_PAGES,
-                stop=enough, since=start, until=end)
+                api, with_exclusions(link_filter(params, include_link_messages), exclude_labels),
+                max_pages=SEARCH_PAGES, stop=enough, since=start, until=end)
         except (AirframesError, WindowError) as e:
             return {"found": False, "error": str(e)}
 
@@ -340,7 +348,8 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         result: dict[str, Any] = {
             "found": bool(msgs),
             "query": {k: v for k, v in {"text": text, "labels": labels, "military": military
-                      if military != "all" else None, **filters}.items() if v},
+                      if military != "all" else None, "excludeLabels": exclude_labels,
+                      "excludeText": exclude_text, **filters}.items() if v},
             "window": window_out(start, end),
         }
         if group_by_flight:
@@ -404,3 +413,20 @@ _AIRLINE_PREFIX = re.compile(r"^([A-Z]{3}|[A-Z0-9]{2})\d")
 def _airline_of(flight_number: Any) -> str | None:
     m = _AIRLINE_PREFIX.match(str(flight_number or ""))
     return m.group(1) if m else None
+
+
+def with_exclusions(params: dict[str, Any], exclude_labels: str | None) -> dict[str, Any]:
+    """Add user exclude_labels to any link-level exclusions already set."""
+    extra = [x.strip() for x in (exclude_labels or "").split(",") if x.strip()]
+    if not extra:
+        return params
+    current = [x for x in str(params.get("exclude_labels") or "").split(",") if x]
+    return {**params, "exclude_labels": ",".join(sorted(set(current + extra)))}
+
+
+def excluder(exclude_text: str | None):
+    """Return a predicate: True for raw messages whose text contains an excluded phrase."""
+    phrases = [p.strip().upper() for p in (exclude_text or "").split(",") if p.strip()]
+    if not phrases:
+        return lambda m: False
+    return lambda m: any(p in str(m.get("text") or "").upper() for p in phrases)

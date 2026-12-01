@@ -13,7 +13,8 @@ An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airfram
 | `recent_messages` | Shows an aircraft's recent ACARS/VDL/HFDL messages, with optional text and label filters. Copies heard by several stations are merged, and `heardBy` lists those stations. Each message includes a `flightId`. |
 | `get_flight` | Shows one flight: callsign, aircraft, airline, route, times, gates, phase, last position and recent events. |
 | `flight_messages` | Lists all messages for one flight, newest first. |
-| `station_status` | Shows a feeder station's status: details, equipment, last report, lifetime message count, per-feed live status (feed-gateway stations) and coverage extent. |
+| `station_status` | Shows a feeder station's status: details, equipment, published position (and whether it's owner-set, GeoIP or privacy-fuzzed), last report, lifetime and last-hour message counts, per-feed live status (feed-gateway stations) and coverage extent. |
+| `nearby_stations` | Lists feeder stations within a radius of a station or a point, nearest first, flagging how reliable each position is. |
 | `station_messages` | Shows what a feeder station has heard recently. Can be filtered to military or civil aircraft. |
 | `station_summary` | Gives an overview of a station's activity over a period: totals, unique aircraft and flights, messages per hour, frequencies, labels, top airlines, busiest aircraft, military aircraft, signal levels and furthest positions. |
 | `search_messages` | Searches messages by keyword and/or ACARS label, across the whole network or narrowed by station, aircraft, airline, military flag or time. Can group results by flight. |
@@ -24,7 +25,9 @@ Station and search tools take `hours`, `minutes`, or an explicit UTC window with
 
 Message tools merge copies of the same message heard by several stations (`heardBy` lists them) and hide link-level housekeeping (`_d`, `Q0`, `SQ`) unless `include_link_messages` is set.
 
-**Privacy:** the station tools never return a station's IP address, exact coordinates or owner details, only the fuzzed location that Airframes shows publicly.
+**Privacy:** the station tools show only the position Airframes itself publishes for a station: exact if the owner set it and left privacy off, otherwise a GeoIP guess or the privacy-fuzzed point. They say which kind it is. They never return IP addresses, raw GeoIP or user location fields, or owner details, and `nearby_stations` gives distances, not other stations' coordinates. If you don't want your station's exact position shown, turn on the privacy option in your Airframes station settings.
+
+Aircraft results flag `military`, and `pia`/`ladd` for aircraft in the FAA privacy programmes. `station_aircraft` and `station_summary` can filter on them.
 
 Some endpoints may need an API key. Without one, those tools say so clearly instead of failing.
 

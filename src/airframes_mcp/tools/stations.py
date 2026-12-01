@@ -1,8 +1,10 @@
 """Feeder station tools.
 
-Privacy: station records can include the feeder's IP address, exact coordinates and
-owner details. These tools only ever output the fuzzed (public) location and never
-the IP, exact position or user fields.
+Privacy: station records can include the feeder's IP address, GeoIP data and owner
+details. These tools output only the position Airframes itself publishes for the station
+(`latitude`/`longitude`: owner-set, GeoIP-derived or privacy-fuzzed, as the owner chose)
+and say which kind it is. They never output the IP address, the raw user/GeoIP fields
+or owner details.
 """
 
 from __future__ import annotations
@@ -10,7 +12,9 @@ from __future__ import annotations
 import asyncio
 import math
 import re
+import time
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 from urllib.parse import quote
 
@@ -79,6 +83,9 @@ def aggregate_aircraft(rows: list[dict[str, Any]], military_filter: str = "all")
                                        if isinstance(af.get("airline"), dict) else None)
         if not row.get("operator") and operator:
             row["operator"] = operator
+        for flag, name in (("faaPia", "pia"), ("faaLadd", "ladd")):
+            if af.get(flag):
+                row[name] = True
         if "military" in af and af.get("military") is not None:
             row["military"] = row.get("military") or af["military"]
         elif military_filter == "military":
@@ -100,8 +107,8 @@ def aggregate_aircraft(rows: list[dict[str, Any]], military_filter: str = "all")
     out = []
     for row in by.values():
         row.pop("_ids", None)
-        ordered = {k: row.get(k) for k in ("tail", "icao", "type", "operator", "military", "flights",
-                                           "messages", "firstHeard", "lastHeard")}
+        ordered = {k: row.get(k) for k in ("tail", "icao", "type", "operator", "military", "pia",
+                                           "ladd", "flights", "messages", "firstHeard", "lastHeard")}
         out.append({k: v for k, v in ordered.items() if v not in (None, [], "")})
     out.sort(key=lambda r: (-r["messages"], str(r.get("tail") or "")))
     return out
@@ -175,6 +182,7 @@ def summarise_station_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "uniqueAircraft": len(aircraft),
         "uniqueFlights": len(flights),
         "militaryAircraft": [a.get("tail") for a in aircraft if a.get("military")],
+        "privacyAircraft": [a.get("tail") or a.get("icao") for a in aircraft if a.get("pia") or a.get("ladd")],
         "messagesPerHour": dict(sorted(by_hour.items())),
         "byFrequencyMHz": dict(by_freq.most_common()),
         "byLinkType": dict(by_type.most_common()),
@@ -250,6 +258,60 @@ async def _optional(coro):
         return None, str(e)
 
 
+def _num(v: Any) -> float | None:
+    try:
+        return float(v) if v is not None and v != "" else None
+    except (TypeError, ValueError):
+        return None
+
+
+def public_position(raw: dict[str, Any]) -> dict[str, Any] | None:
+    """The position Airframes publishes for a station, and what kind of position it is."""
+    lat, lon = _num(raw.get("latitude")), _num(raw.get("longitude"))
+    fuzzed = bool(raw.get("useFuzzedLocation"))
+    if (lat is None or lon is None) and fuzzed:
+        lat, lon = _num(raw.get("fuzzedLatitude")), _num(raw.get("fuzzedLongitude"))
+    if lat is None or lon is None:
+        return None
+
+    def same(a: Any, b: Any) -> bool:
+        a, b = _num(a), _num(b)
+        return a is not None and b is not None and abs(a - b) < 1e-6
+
+    if fuzzed:
+        kind, note = "fuzzed", "Owner has privacy on: offset from the real site (often a city centre)."
+    elif same(lat, raw.get("userLatitude")) and same(lon, raw.get("userLongitude")):
+        kind, note = "owner-set", "Exact position set by the station owner and published by Airframes."
+    elif same(lat, raw.get("geoipLatitude")) and same(lon, raw.get("geoipLongitude")):
+        kind, note = "geoip", "Guessed from the internet connection; can be tens of miles out."
+    else:
+        kind, note = "unknown", "Airframes doesn't say how this position was set."
+    return {"lat": round(lat, 5), "lon": round(lon, 5), "kind": kind, "privacyOn": fuzzed, "note": note}
+
+
+EARTH_RADIUS_KM = 6371.0088
+
+
+def distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = (math.sin((p2 - p1) / 2) ** 2
+         + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2)
+    return 2 * EARTH_RADIUS_KM * math.asin(min(1.0, math.sqrt(a)))
+
+
+_STATIONS_CACHE: dict[str, Any] = {"at": 0.0, "rows": None}
+STATIONS_TTL_S = 600
+
+
+async def all_stations(api: AirframesClient) -> list[dict[str, Any]]:
+    """The full station list, cached for 10 minutes."""
+    now = time.monotonic()
+    if _STATIONS_CACHE["rows"] is None or now - _STATIONS_CACHE["at"] > STATIONS_TTL_S:
+        rows = await api.get("/v1/stations")
+        _STATIONS_CACHE.update(at=now, rows=[r for r in rows or [] if isinstance(r, dict)])
+    return _STATIONS_CACHE["rows"]
+
+
 def register(mcp: MCPServer, api: AirframesClient) -> None:
     @mcp.tool(annotations=READ_ONLY)
     async def station_status(
@@ -264,8 +326,10 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             station: Numeric station id (e.g. "237370317") or station ident (e.g. "CRANAGE01").
             coverage_window: "24hours" (default) or "1hour".
 
-        Only the station's fuzzed public location is used; IP addresses, exact positions
-        and owner details are never returned.
+        position is what Airframes publishes for the station, with its kind: "owner-set"
+        (exact, chosen by the owner), "geoip" (guessed from the connection) or "fuzzed"
+        (owner has privacy on). IP addresses and owner details are never returned.
+        messagesLastHour counts real messages (link-level housekeeping excluded).
         """
         if not station.strip():
             return {"found": False, "error": "station is empty"}
@@ -278,17 +342,22 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
 
         sid = raw["id"]
         out: dict[str, Any] = {"found": True, "station": pick(raw, STATION_FIELDS)}
-        lat, lon = raw.get("fuzzedLatitude"), raw.get("fuzzedLongitude")
-        if lat is not None and lon is not None:
-            out["station"]["publicLocation"] = {
-                "lat": lat, "lon": lon,
-                "note": "Fuzzed by Airframes for privacy; often a nearby city centre, not the real site.",
-            }
+        position = public_position(raw)
+        if position:
+            out["station"]["position"] = position
 
-        (feeds, feeds_err), (cov, cov_err) = await asyncio.gather(
+        hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)
+        (feeds, feeds_err), (cov, cov_err), (hour, hour_err) = await asyncio.gather(
             _optional(api.get(f"/v1/stations/{sid}/feeds")),
             _optional(api.get(f"/v1/stations/{sid}/coverage", {"timeFilter": coverage_window})),
+            _optional(fetch_raw_messages(api, link_filter({"station_ids": sid}, False),
+                                         max_pages=10, since=hour_ago)),
         )
+        if hour is not None:
+            rows, more = hour
+            out["messagesLastHour"] = f"{len(rows)}+" if more else len(rows)
+        elif hour_err:
+            out["messagesLastHour"] = {"unavailable": hour_err}
 
         feed_list = [_feed(f) for f in (feeds or {}).get("feeds") or [] if isinstance(f, dict)] \
             if isinstance(feeds, dict) else []
@@ -307,6 +376,87 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         elif cov_err:
             out["coverage"] = {"unavailable": cov_err}
         return out
+
+    @mcp.tool(annotations=READ_ONLY)
+    async def nearby_stations(
+        station: str | None = None,
+        lat: float | None = None,
+        lon: float | None = None,
+        radius: float = 25,
+        units: Literal["miles", "km", "nm"] = "miles",
+        active_only: bool = True,
+        limit: int = 30,
+    ) -> dict[str, Any]:
+        """Feeder stations within a radius of a station or a point, nearest first. Useful
+        for comparing coverage with neighbouring feeders.
+
+        Args:
+            station: Centre on this station (id or ident, e.g. "CRANAGE01"), or give lat/lon.
+            lat / lon: Centre point in decimal degrees (used if no station is given).
+            radius: Search radius (default 25).
+            units: "miles" (default), "km" or "nm".
+            active_only: Only stations that reported in the last 24 hours (default true).
+            limit: Maximum stations to return (1-100, default 30).
+
+        Distances use each station's published position. positionKind says how far to
+        trust it: "owner-set" (exact), "geoip" (guessed from the connection, can be tens
+        of miles out) or "fuzzed" (owner has privacy on). Other stations' coordinates and
+        owners are not returned.
+        """
+        factor = {"miles": 0.621371, "km": 1.0, "nm": 0.539957}[units]
+        try:
+            centre_name = None
+            if station:
+                st = await resolve_station(api, station)
+                if not isinstance(st, dict) or not st.get("id"):
+                    return {"found": False, "error": f"Station '{station}' not found."}
+                pos = public_position(st)
+                if not pos:
+                    return {"found": False, "error": f"{st.get('ident')} has no published position."}
+                lat, lon, centre_name = pos["lat"], pos["lon"], st.get("ident")
+                centre_kind = pos["kind"]
+            elif lat is None or lon is None:
+                return {"found": False, "error": "Give a station, or both lat and lon."}
+            else:
+                centre_kind = "point"
+            rows = await all_stations(api)
+        except AirframesError as e:
+            return {"found": False, "error": str(e)}
+
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+        found = []
+        for r in rows:
+            pos = public_position(r)
+            if not pos or (centre_name and r.get("ident") == centre_name):
+                continue
+            last = r.get("lastReportAt")
+            if active_only:
+                try:
+                    if not last or datetime.fromisoformat(str(last).replace("Z", "+00:00")) < cutoff:
+                        continue
+                except ValueError:
+                    continue
+            d = distance_km(lat, lon, pos["lat"], pos["lon"]) * factor
+            if d <= radius:
+                found.append({
+                    "ident": r.get("ident"), "id": r.get("id"), "distance": round(d, 1),
+                    "positionKind": pos["kind"],
+                    **pick(r, ("type", "status", "sourceType", "sourceApplication",
+                               "nearestAirportIcao", "messagesCount", "lastReportAt")),
+                })
+        found.sort(key=lambda x: x["distance"])
+        result = {
+            "found": bool(found),
+            "centre": {"station": centre_name, "positionKind": centre_kind} if centre_name
+                      else {"lat": lat, "lon": lon},
+            "radius": radius, "units": units, "activeOnly": active_only,
+            "count": len(found),
+            "stations": found[: clamp(limit, 1, 100)],
+        }
+        if centre_kind in ("geoip", "fuzzed"):
+            result["note"] = (f"The centre station's position is {centre_kind}, so distances are "
+                              "approximate.")
+        return result
 
     @mcp.tool(annotations=READ_ONLY)
     async def station_messages(
@@ -370,6 +520,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         military: Literal["all", "military", "civil"] = "all",
         limit: int = 50,
         minutes: int | None = None,
+        privacy: Literal["all", "pia_or_ladd"] = "all",
         since: str | None = None,
         until: str | None = None,
     ) -> dict[str, Any]:
@@ -384,6 +535,9 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
                 API's own flag, not callsign guessing), "civil" to exclude them, "all" (default).
             limit: Maximum aircraft to return (1-200, default 50).
             minutes: Look back this many minutes instead (e.g. 15).
+            privacy: "pia_or_ladd" for only aircraft in the FAA privacy programmes (PIA:
+                temporary anonymous ICAO address; LADD: blocked from public tracking), which
+                are often business jets. Rows show pia/ladd flags either way.
             since / until: Explicit UTC window, e.g. "06:00" to "12:00" today, or full
                 ISO times. Use these to cover a busy day in slices.
 
@@ -407,11 +561,14 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             return {"found": False, "error": str(e)}
 
         aircraft = aggregate_aircraft(rows, military_filter=military)
+        if privacy == "pia_or_ladd":
+            aircraft = [a for a in aircraft if a.get("pia") or a.get("ladd")]
         result: dict[str, Any] = {
             "found": True,
             "station": {"id": st["id"], "ident": st.get("ident")},
             "window": window_out(start, end),
             "military": military,
+            **({"privacy": privacy} if privacy != "all" else {}),
             "messagesScanned": len(rows),
             "aircraftCount": len(aircraft),
             "aircraft": aircraft[: clamp(limit, 1, 200)],
@@ -427,6 +584,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         since: str | None = None,
         until: str | None = None,
         max_messages: int = 5000,
+        military: Literal["all", "military", "civil"] = "all",
     ) -> dict[str, Any]:
         """Overview of a feeder station's activity over a period, in one compact answer:
         message totals, unique aircraft and flights, messages per hour, by frequency, label
@@ -440,6 +598,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             since / until: Explicit UTC window, e.g. since="00:00" for today so far.
             max_messages: Scan budget (500-10,000, default 5,000). Larger takes longer and
                 uses more of the API rate limit.
+            military: Summarise only "military" or "civil" traffic (default "all").
 
         Busy stations hear thousands of messages a day. If "truncated" is true, the summary
         covers coveredFrom..to only; summarise the earlier part with until=<coveredFrom>.
@@ -453,7 +612,8 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             if not isinstance(st, dict) or not st.get("id"):
                 return {"found": False, "station": station.strip()}
             rows, truncated = await fetch_raw_messages(
-                api, link_filter({"station_ids": st["id"]}, False),
+                api, link_filter({"station_ids": st["id"],
+                                  "aircraft": None if military == "all" else military}, False),
                 max_pages=clamp(max_messages, 500, 10000) // 100, since=start, until=end,
             )
         except (AirframesError, WindowError) as e:
@@ -463,6 +623,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             "found": True,
             "station": {"id": st["id"], "ident": st.get("ident")},
             "window": window_out(start, end),
+            **({"military": military} if military != "all" else {}),
             **summarise_station_rows(rows),
         }
         _coverage_note(result, rows, truncated)

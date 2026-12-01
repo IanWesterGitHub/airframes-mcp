@@ -13,8 +13,8 @@ from airframes_mcp.shaping import clamp
 from airframes_mcp.tools import READ_ONLY
 from airframes_mcp.tools.airframes import resolve_airframe
 from airframes_mcp.tools.messages import (
-    LINK_LABELS, WindowError, dedupe, fetch_raw_messages, group_by_flight_fn, link_filter,
-    resolve_window, summarise_message, window_out,
+    LINK_LABELS, WindowError, dedupe, excluder, fetch_raw_messages, group_by_flight_fn,
+    link_filter, resolve_window, summarise_message, window_out, with_exclusions,
 )
 
 # Default alert keywords by category. Matched as whole words, case-insensitive.
@@ -63,6 +63,8 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         until: str | None = None,
         limit: int = 20,
         group_by_flight: bool = True,
+        exclude_labels: str | None = None,
+        exclude_text: str | None = None,
     ) -> dict[str, Any]:
         """Find alert-worthy ACARS messages (acarshub style): emergencies, medical events,
         diversions, fire/smoke, security and severe weather. Searches the whole network,
@@ -80,6 +82,9 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             hours / minutes / since / until: Time window (default last 24 hours, UTC).
             limit: Maximum flights (when grouped) or messages to return (1-50, default 20).
             group_by_flight: One entry per flight with its matches (default true).
+            exclude_labels: Comma-separated labels to ignore, e.g. "C1" (dangerous-goods
+                summaries, which often say "MEDICAL USE").
+            exclude_text: Comma-separated phrases that rule a message out, e.g. "MEDICAL USE".
 
         Matching is whole-word and case-insensitive ("PAN PAN" won't match "COMPANY").
         Mentions aren't always incidents: crews discuss diversion airports and medical
@@ -111,7 +116,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             async def search(word: str):
                 async with sem:
                     return await fetch_raw_messages(
-                        api, link_filter({**base, "text": word}, False),
+                        api, with_exclusions(link_filter({**base, "text": word}, False), exclude_labels),
                         max_pages=KEYWORD_PAGES, since=start, until=end)
 
             results = await asyncio.gather(*(search(w) for w in words), return_exceptions=True)
@@ -126,13 +131,14 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
 
         # Combine, keep each raw message once, then confirm whole-word matches.
         patterns = {w: _pattern(w) for w in words}
+        drop = excluder(exclude_text)
         seen: set[Any] = set()
         hits: list[dict[str, Any]] = []
         for r in results:
             if isinstance(r, Exception):
                 continue
             for raw in r[0]:
-                if raw.get("id") in seen or raw.get("label") in LINK_LABELS:
+                if raw.get("id") in seen or raw.get("label") in LINK_LABELS or drop(raw):
                     continue
                 seen.add(raw.get("id"))
                 text = str(raw.get("text") or "").upper()
