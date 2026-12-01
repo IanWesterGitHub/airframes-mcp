@@ -8,6 +8,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
 from airframes_mcp import __version__
+from airframes_mcp.auth import BearerTokenMiddleware
 from airframes_mcp.client import AirframesClient
 from airframes_mcp.tools import all_modules
 
@@ -51,7 +52,16 @@ def main() -> None:
         if allowed
         else None
     )
-    server.run("streamable-http", host=host, port=port, transport_security=security)
+    token = os.environ.get("MCP_AUTH_TOKEN", "").strip()
+    if not token:
+        server.run("streamable-http", host=host, port=port, transport_security=security)
+        return
+
+    import uvicorn
+
+    app = BearerTokenMiddleware(server.streamable_http_app(transport_security=security, host=host), token)
+    print("MCP_AUTH_TOKEN set: requests must send 'Authorization: Bearer <token>'", flush=True)
+    uvicorn.run(app, host=host, port=port, log_level="info")
 
 
 if __name__ == "__main__":
