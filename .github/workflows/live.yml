@@ -1,0 +1,88 @@
+name: Daily live API check
+
+# Guards against Airframes API changes breaking airframes-mcp.
+# Runs once a day (05:23 UTC) and on demand (Actions tab -> "Run workflow").
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: live-api-check
+  cancel-in-progress: false
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]"
+
+      - name: Spec check (has anything we rely on been removed?)
+        id: spec
+        continue-on-error: true
+        run: python scripts/check_spec.py | tee spec-report.md
+
+      - name: Live tests against the real API
+        id: tests
+        continue-on-error: true
+        env:
+          AIRFRAMES_LIVE: "1"
+          # Optional: add your key under Settings -> Secrets and variables -> Actions.
+          # Without it the tests run keyless.
+          AIRFRAMES_API_KEY: ${{ secrets.AIRFRAMES_API_KEY }}
+        run: |
+          set -o pipefail
+          pytest -m live tests/live -v --tb=short -p no:cacheprovider 2>&1 | tee live-report.txt
+
+      - name: Open, update or close the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPEC: ${{ steps.spec.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="Daily live API check is failing"
+          EXISTING=$(gh issue list --label api-change --state open --search "\"$TITLE\" in:title" \
+                     --json number -q '.[0].number')
+          if [ "$SPEC" = "success" ] && [ "$TESTS" = "success" ]; then
+            if [ -n "$EXISTING" ]; then
+              gh issue comment "$EXISTING" --body "Passing again: $RUN_URL"
+              gh issue close "$EXISTING"
+            fi
+            exit 0
+          fi
+          {
+            echo "The daily check against the real Airframes API failed on $(date -u '+%Y-%m-%d %H:%M UTC')."
+            echo
+            echo "- Spec check: **$SPEC**"
+            echo "- Live tests: **$TESTS**"
+            echo "- Run: $RUN_URL"
+            echo
+            echo "<details><summary>Spec report</summary>"
+            echo
+            cat spec-report.md 2>/dev/null
+            echo
+            echo "</details>"
+            echo
+            echo "<details><summary>Failing tests (last 60 lines)</summary>"
+            echo
+            echo '```'
+            grep -E "FAILED|ERROR|assert|Error" live-report.txt 2>/dev/null | tail -60
+            echo '```'
+            echo "</details>"
+          } > body.md
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body-file body.md
+          else
+            gh issue create --title "$TITLE" --label api-change --body-file body.md
+          fi
+          exit 1

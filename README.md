@@ -1,5 +1,7 @@
 # airframes-mcp
 
+[![CI](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/ci.yml) [![Daily live API check](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/live.yml/badge.svg)](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/live.yml)
+
 An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airframes.io](https://airframes.io) API. It lets AI assistants such as Claude look up aircraft and ACARS data that Airframes feeders collect.
 
 > **Status: early, read-only.** The Airframes API is still pre-release, so its endpoints may change. This project has no connection to Airframes.io and is not endorsed by it.
@@ -142,6 +144,15 @@ Tools are grouped by topic in `src/airframes_mcp/tools/` (`airframes.py`, `messa
 - More position formats, and full message decoding with an API key (`/v1/acars/decode`)
 
 Ideas and pull requests are welcome.
+
+## Live API checks
+
+Every day at 05:23 UTC, a scheduled GitHub Actions job (`.github/workflows/live.yml`) checks the real Airframes API:
+
+1. **Spec check** (`scripts/check_spec.py`): compares Airframes' published OpenAPI spec with the list of endpoints, parameters and fields this server relies on, and fails if any have gone. Additions are reported for information.
+2. **Live tests** (`tests/live/`): about 15 real calls checking response shapes, filters (`until`, `exclude_labels`, `before_id`, text search), that the position decoders still match current traffic, and that `find_flight` and the station tools work end to end.
+
+If either fails, the job opens an `api-change` issue, or comments on the existing one, and closes it automatically once checks pass again. The job uses `AIRFRAMES_API_KEY` from the repository's Actions secrets if set, and runs keyless otherwise. To run it locally: `AIRFRAMES_LIVE=1 pytest -m live tests/live -v`.
 
 ## Licence
 
