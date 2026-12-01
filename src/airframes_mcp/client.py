@@ -40,10 +40,12 @@ class AirframesClient:
     async def aclose(self) -> None:
         await self._http.aclose()
 
-    async def get(self, path: str) -> Any:
+    async def get(self, path: str, params: dict[str, Any] | None = None) -> Any:
         """GET a path; returns parsed JSON, or None when the API returns an empty result."""
+        if params:
+            params = {k: v for k, v in params.items() if v is not None and v != ""}
         try:
-            resp = await self._http.get(path)
+            resp = await self._http.get(path, params=params or None)
         except httpx.TimeoutException as e:
             raise AirframesError("The Airframes API did not respond in time. Try again shortly.") from e
         except httpx.HTTPError as e:

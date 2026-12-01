@@ -2,13 +2,18 @@
 
 An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airframes.io](https://airframes.io) API. It lets AI assistants such as Claude look up aircraft and ACARS data that Airframes feeders collect.
 
-> **Status: early MVP.** Only one tool is available so far, and it is read-only. The Airframes API is still pre-release, so its endpoints may change. This project has no connection to Airframes.io and is not endorsed by it.
+> **Status: early, read-only.** The Airframes API is still pre-release, so its endpoints may change. This project has no connection to Airframes.io and is not endorsed by it.
 
 ## Tools
 
 | Tool | What it does |
 |------|--------------|
 | `find_airframe` | Looks up an aircraft by registration (`G-EUUA`) or ICAO hex address (`400A0B`). Returns its type, operator, airline, military/PIA/LADD flags and message count. |
+| `recent_messages` | Shows an aircraft's recent ACARS/VDL/HFDL messages, with optional text and label filters. Each message includes a `flightId`. |
+| `get_flight` | Shows one flight: callsign, aircraft, airline, route, times, gates, phase, last position and recent events. |
+| `flight_messages` | Lists all messages for one flight, newest first. |
+
+Some endpoints may need an API key. Without one, those tools say so clearly instead of failing.
 
 ## What you need
 
@@ -86,12 +91,13 @@ pip install -e ".[dev]"
 pytest
 ```
 
-The tests mock the Airframes API, so you don't need a key to run them. On every push, GitHub Actions runs the tests, then builds and publishes the multi-arch image to GHCR.
+The tests mock the Airframes API, so you don't need a key to run them.
+
+Tools are grouped by topic in `src/airframes_mcp/tools/` (`airframes.py`, `messages.py`, `flights.py`). Each file has a `register(mcp, api)` function. To add a group, create a new file and list it in `tools/__init__.py`. On every push, GitHub Actions runs the tests, then builds and publishes the multi-arch image to GHCR.
 
 ## Roadmap
 
-- Flight details and decoded ACARS messages for a flight
-- Active flights in an area
+- Active flights in an area or at an airport
 - Station status (feeds, 24h message counts, coverage)
 - ACARS message decoding
 
