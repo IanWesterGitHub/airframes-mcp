@@ -18,6 +18,13 @@ CASES = [
       "temperatureC": -52, "wind": {"directionDeg": 262, "speedKt": 57}}),
     ("H1", "POSN54122W005191,KUGUR,120923,410,KELLY,121403,CASEL,M64,246083,1200B0F",
      {"lat": 54.2033, "lon": -5.3183, "altitudeFt": 41000, "wind": {"directionDeg": 246, "speedKt": 83}}),
+    ("H1", "POSN52191W005389,BAK-03,185824,340,NEBIN,194700,N54300W020000,M52,23978,13642374",
+     {"format": "arinc-pos", "lat": 52.3183, "lon": -5.6483, "time": "18:58:24", "altitudeFt": 34000,
+      "waypoint": "BAK-03", "nextWaypoint": "NEBIN", "nextEta": "19:47:00",
+      "thenWaypoint": "N54300W020000", "temperatureC": -52, "wind": {"directionDeg": 239, "speedKt": 78}}),
+    ("16", "POSA1N51550E   116,COWLY  ,190130,328,KONAN  ,191529,,-48, 43, 644,826",
+     {"format": "pos-a1", "lat": 51.9167, "lon": 0.1933, "time": "19:01:30", "altitudeFt": 32800,
+      "waypoint": "COWLY", "nextWaypoint": "KONAN", "nextEta": "19:15:29", "temperatureC": -48}),
     ("H1", "(POS-KLM743  -5132N00031W/114544 F280\r\nRMK/FUEL 107.7 M0.83)",
      {"format": "pos-report", "lat": 51.5333, "lon": -0.5167, "time": "11:45:44", "altitudeFt": 28000,
       "fuel": 107.7, "mach": 0.83}),
@@ -36,6 +43,10 @@ CASES = [
     ("1L", "000000660N52186W003285,120944360RESNO  ,,--- 62-,83919201",
      {"format": "label1L", "lat": 52.31, "lon": -3.475, "time": "12:09:44", "waypoint": "RESNO"}),
 ]
+
+
+POS_WS2 = next(t for _, t, _ in CASES if t.startswith("POSN53015"))
+L16_WS2 = next(t for _, t, _ in CASES if t.startswith("POS02"))
 
 
 @pytest.mark.parametrize("label,text,expected", CASES)
@@ -81,16 +92,16 @@ async def call(tool, args):
 async def test_messages_carry_decoded_position(api):
     api.get("/v1/airframes/tail/C-GUDH").respond(json={"id": 23292, "tail": "C-GUDH"})
     api.get("/v1/messages").respond(json=[{"id": 1, "label": "H1", "tail": "C-GUDH",
-        "text": CASES[0][1], "timestamp": "2026-12-01T12:11:41.044Z", "station": {"ident": "S"}}])
+        "text": POS_WS2, "timestamp": "2026-12-01T12:11:41.044Z", "station": {"ident": "S"}}])
     m = (await call("recent_messages", {"identifier": "C-GUDH"}))["messages"][0]
     assert m["position"]["waypoint"] == "NUGRA" and m["position"]["reportedAt"] == "2026-12-01T12:11:32Z"
 
 
 async def test_flight_track(api):
     rows = [  # newest first, as the API returns them; includes a duplicate copy and a non-position
-        {"id": 5, "label": "16", "text": CASES[4][1], "timestamp": "2026-12-01T12:12:41Z", "station": {"ident": "A"}},
-        {"id": 4, "label": "16", "text": CASES[4][1], "timestamp": "2026-12-01T12:12:41Z", "station": {"ident": "B"}},
-        {"id": 3, "label": "H1", "text": CASES[0][1], "timestamp": "2026-12-01T12:11:41Z"},
+        {"id": 5, "label": "16", "text": L16_WS2, "timestamp": "2026-12-01T12:12:41Z", "station": {"ident": "A"}},
+        {"id": 4, "label": "16", "text": L16_WS2, "timestamp": "2026-12-01T12:12:41Z", "station": {"ident": "B"}},
+        {"id": 3, "label": "H1", "text": POS_WS2, "timestamp": "2026-12-01T12:11:41Z"},
         {"id": 2, "label": "H1", "text": "RTE 1 EGLL/KJFK", "timestamp": "2026-12-01T12:05:00Z"},
         {"id": 1, "label": "5Z", "text": "x", "latitude": 51.47, "longitude": -0.45, "altitude": 0,
          "timestamp": "2026-12-01T04:30:00Z"},

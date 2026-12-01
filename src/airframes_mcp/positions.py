@@ -51,9 +51,10 @@ def _valid(d: Decoded | None) -> Decoded | None:
 
 # ARINC 702-style position report:
 # POSN53015W002191,NUGRA,121132,340,TOBID,121949,SOPIT,M52,26257,266
+_WPT = r"[A-Z0-9][A-Z0-9/-]{1,12}"   # names (NUGRA), fixes (BAK-03) or coordinates (N54300W020000)
 _ARINC_POS = re.compile(
-    r"POS([NS])(\d{2})(\d{3})([EW])(\d{3})(\d{3}),([A-Z0-9]{2,7})?,(\d{6}),(\d{2,3}),"
-    r"([A-Z0-9]{2,7})?,(\d{4,6})?,([A-Z0-9]{2,7})?,([MP]\d{2,3})?,(\d{5,6})?")
+    r"POS([NS])(\d{2})(\d{3})([EW])(\d{3})(\d{3}),(" + _WPT + r")?,(\d{6}),(\d{2,3}),"
+    r"(" + _WPT + r")?,(\d{4,6})?,(" + _WPT + r")?,([MP]\d{2,3})?,(\d{5,6})?")
 
 
 def _arinc_pos(text: str) -> Decoded | None:
@@ -71,6 +72,27 @@ def _arinc_pos(text: str) -> Decoded | None:
         d["temperatureC"] = -int(temp[1:]) if temp[0] == "M" else int(temp[1:])
     if wind:
         d["wind"] = {"directionDeg": int(wind[:3]), "speedKt": int(wind[3:])}
+    return d
+
+
+# POSA1 variant (seen from PIA): POSA1N51550E   116,COWLY  ,190130,328,KONAN  ,191529,,-48,...
+_POSA1 = re.compile(
+    r"POSA1([NS])(\d{2})(\d{3})([EW])\s*(\d{1,6}),\s*(" + _WPT + r")?\s*,(\d{6}),(\d{2,3}),"
+    r"\s*(" + _WPT + r")?\s*,(\d{4,6})?,[^,]*,\s*(-?\d{1,3})?")
+
+
+def _posa1(text: str) -> Decoded | None:
+    m = _POSA1.search(text)
+    if not m:
+        return None
+    ns, la, lam, ew, lon_digits, wpt, t, fl, nxt, eta, temp = m.groups()
+    lon6 = lon_digits.rjust(6, "0")
+    d: Decoded = {"format": "pos-a1", "lat": _dm(ns, la, _tenths(lam)),
+                  "lon": _dm(ew, lon6[:3], _tenths(lon6[3:])), "time": _hms(t),
+                  "altitudeFt": int(fl) * 100, "waypoint": wpt, "nextWaypoint": nxt,
+                  "nextEta": _hms(eta) if eta else None}
+    if temp:
+        d["temperatureC"] = int(temp)
     return d
 
 
@@ -166,6 +188,7 @@ def _label1l(text: str) -> Decoded | None:
 
 DECODERS: list[tuple[set[str] | None, Callable[[str], Decoded | None]]] = [
     (None, _arinc_pos),
+    (None, _posa1),
     (None, _pos_dash),
     ({"16"}, _label16),
     ({"15"}, _fst),
