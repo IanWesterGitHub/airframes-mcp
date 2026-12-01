@@ -17,7 +17,7 @@ from mcp.server.mcpserver import MCPServer
 from airframes_mcp.client import AirframesClient, AirframesError
 from airframes_mcp.shaping import clamp, pick
 from airframes_mcp.tools import READ_ONLY
-from airframes_mcp.tools.messages import fetch_messages
+from airframes_mcp.tools.messages import LINK_LABELS, fetch_messages, fetch_raw_messages
 
 STATION_FIELDS = (
     "id", "ident", "type", "status", "description", "sourceApplication", "sourceType",
@@ -39,6 +39,53 @@ async def resolve_station(api: AirframesClient, station: str) -> dict[str, Any] 
         if found:
             return found
     return await api.get(f"/v1/stations/ident/{quote(s, safe='')}")
+
+
+AIRCRAFT_SCAN_PAGES = 20   # 20 x 100 messages
+
+
+def aggregate_aircraft(rows: list[dict[str, Any]], military_filter: str = "all") -> list[dict[str, Any]]:
+    """Group raw messages into one row per aircraft, busiest first."""
+    by: dict[str, dict[str, Any]] = {}
+    for m in rows:
+        if m.get("label") in LINK_LABELS:
+            continue
+        af = m.get("airframe") if isinstance(m.get("airframe"), dict) else {}
+        tail = m.get("tail") or af.get("tail")
+        icao = af.get("icao") or m.get("fromHex")
+        key = str(af.get("id") or tail or icao or "")
+        if not key:
+            continue
+        row = by.get(key)
+        if row is None:
+            row = by[key] = {
+                "tail": tail, "icao": icao, "type": af.get("icaoType"),
+                "operator": af.get("owner") or ((af.get("airline") or {}).get("name") if isinstance(af.get("airline"), dict) else None),
+                "military": af.get("military") if "military" in af else (True if military_filter == "military" else None),
+                "flights": [], "messages": 0, "firstHeard": m.get("timestamp"), "lastHeard": m.get("timestamp"),
+                "_ids": set(),
+            }
+        # Count each message once even if the API returns repeated rows.
+        mid = m.get("id")
+        if mid in row["_ids"]:
+            continue
+        row["_ids"].add(mid)
+        row["messages"] += 1
+        fn = m.get("flightNumber")
+        if fn and fn not in row["flights"]:
+            row["flights"].append(fn)
+        ts = m.get("timestamp")
+        if ts:
+            if not row["firstHeard"] or str(ts) < str(row["firstHeard"]):
+                row["firstHeard"] = ts
+            if not row["lastHeard"] or str(ts) > str(row["lastHeard"]):
+                row["lastHeard"] = ts
+    out = []
+    for row in by.values():
+        row.pop("_ids", None)
+        out.append({k: v for k, v in row.items() if v not in (None, [], "")})
+    out.sort(key=lambda r: (-r["messages"], str(r.get("tail") or "")))
+    return out
 
 
 def _points(geo: Any):
@@ -164,6 +211,8 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         limit: int = 20,
         text: str | None = None,
         labels: str | None = None,
+        military: Literal["all", "military", "civil"] = "all",
+        include_link_messages: bool = False,
     ) -> dict[str, Any]:
         """Messages a feeder station has received recently, newest first.
 
@@ -173,6 +222,11 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             limit: Maximum messages to return (1-100, default 20).
             text: Only messages whose text contains this (case-insensitive).
             labels: Comma-separated ACARS labels to include, e.g. "H1,5Z".
+            military: "military" for aircraft Airframes flags as military only, "civil" to
+                exclude them, "all" (default).
+            include_link_messages: Include link-level housekeeping (_d, Q0, SQ). Default off.
+
+        For "which aircraft did my station hear", use station_aircraft instead.
         """
         if not station.strip():
             return {"found": False, "error": "station is empty"}
@@ -181,8 +235,10 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             if not isinstance(raw, dict) or not raw.get("id"):
                 return {"found": False, "station": station.strip()}
             msgs = await fetch_messages(
-                api, {"station_ids": raw["id"], "text": text, "labels": labels},
+                api, {"station_ids": raw["id"], "text": text, "labels": labels,
+                      "aircraft": None if military == "all" else military},
                 limit=clamp(limit, 1, 100), hours=clamp(hours, 1, 168),
+                include_link_messages=include_link_messages,
             )
         except AirframesError as e:
             return {"found": False, "error": str(e)}
@@ -190,6 +246,58 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             "found": True,
             "station": {"id": raw["id"], "ident": raw.get("ident")},
             "hours": clamp(hours, 1, 168),
+            "military": military,
             "count": len(msgs),
             "messages": msgs,
         }
+
+    @mcp.tool(annotations=READ_ONLY)
+    async def station_aircraft(
+        station: str,
+        hours: int = 24,
+        military: Literal["all", "military", "civil"] = "all",
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """Every aircraft a feeder station heard in a time window, one row per aircraft:
+        registration, ICAO hex, type, operator, military flag, flight numbers, message
+        count and first/last heard. Busiest first.
+
+        Args:
+            station: Numeric station id or ident (e.g. "CRANAGE01").
+            hours: How far back to look (1-168, default 24).
+            military: "military" for aircraft Airframes flags as military only (uses the
+                API's own flag, not callsign guessing), "civil" to exclude them, "all" (default).
+            limit: Maximum aircraft to return (1-200, default 50).
+
+        Busy stations hear thousands of messages a day; this scans up to the most recent
+        2,000. If "truncated" is true, narrow the window or use military="military".
+        """
+        if not station.strip():
+            return {"found": False, "error": "station is empty"}
+        try:
+            st = await resolve_station(api, station)
+            if not isinstance(st, dict) or not st.get("id"):
+                return {"found": False, "station": station.strip()}
+            rows, truncated = await fetch_raw_messages(
+                api, {"station_ids": st["id"], "aircraft": None if military == "all" else military},
+                hours=clamp(hours, 1, 168), max_pages=AIRCRAFT_SCAN_PAGES,
+            )
+        except AirframesError as e:
+            return {"found": False, "error": str(e)}
+
+        aircraft = aggregate_aircraft(rows, military_filter=military)
+        out_rows = aircraft[: clamp(limit, 1, 200)]
+        result: dict[str, Any] = {
+            "found": True,
+            "station": {"id": st["id"], "ident": st.get("ident")},
+            "hours": clamp(hours, 1, 168),
+            "military": military,
+            "messagesScanned": len(rows),
+            "aircraftCount": len(aircraft),
+            "aircraft": out_rows,
+        }
+        if truncated:
+            result["truncated"] = True
+            result["note"] = ("Only the most recent messages were scanned; older aircraft in "
+                              "the window may be missing. Narrow 'hours' for a complete list.")
+        return result

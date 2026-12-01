@@ -9,11 +9,15 @@ An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airfram
 | Tool | What it does |
 |------|--------------|
 | `find_airframe` | Looks up an aircraft by registration (`G-EUUA`) or ICAO hex address (`400A0B`). Returns its type, operator, airline, military/PIA/LADD flags and message count. |
+| `find_flight` | Finds a flight by flight number in any form (`WS2`, `WJA2`, `WS0002`). Returns the aircraft, route, status, latest position and latest messages in one step. |
 | `recent_messages` | Shows an aircraft's recent ACARS/VDL/HFDL messages, with optional text and label filters. Copies heard by several stations are merged, and `heardBy` lists those stations. Each message includes a `flightId`. |
 | `get_flight` | Shows one flight: callsign, aircraft, airline, route, times, gates, phase, last position and recent events. |
 | `flight_messages` | Lists all messages for one flight, newest first. |
 | `station_status` | Shows a feeder station's status: details, equipment, last report, lifetime message count, per-feed live status (feed-gateway stations) and coverage extent. |
-| `station_messages` | Shows what a feeder station has heard recently. |
+| `station_messages` | Shows what a feeder station has heard recently. Can be filtered to military or civil aircraft. |
+| `station_aircraft` | Lists every aircraft a station heard in a time window, one row per aircraft (type, operator, military flag, flight numbers, message count, first and last heard). Can be filtered to military or civil aircraft. |
+
+Message tools merge copies of the same message heard by several stations (`heardBy` lists them) and hide link-level housekeeping (`_d`, `Q0`, `SQ`) unless `include_link_messages` is set.
 
 **Privacy:** the station tools never return a station's IP address, exact coordinates or owner details, only the fuzzed location that Airframes shows publicly.
 

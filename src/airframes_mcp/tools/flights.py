@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
@@ -36,12 +37,147 @@ def summarise_flight(raw: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+
+
+def parse_flight_number(value: str) -> tuple[str, int, str] | None:
+    """Split 'WS2', 'WJA2', 'WS0002', 'BA 173A' into (airline code, number, suffix)."""
+    s = re.sub(r"[\s-]", "", value.upper())
+    m = re.match(r"^([A-Z]{3}|[A-Z0-9]{2})(\d{1,4})([A-Z]?)$", s)
+    if not m:
+        return None
+    return m.group(1), int(m.group(2)), m.group(3)
+
+
+def _norm(value: Any) -> tuple[str, int, str] | None:
+    return parse_flight_number(str(value)) if value else None
+
+
+async def airline_codes(api: AirframesClient, code: str) -> set[str]:
+    """Return the airline's IATA and ICAO codes (best effort; falls back to the code given)."""
+    codes = {code}
+    try:
+        if len(code) == 3 and code.isalpha():
+            found = await api.get(f"/v1/airlines/icao/{code}")
+            if isinstance(found, dict) and found.get("iata"):
+                codes.add(found["iata"].upper())
+        elif len(code) == 2:
+            found = await api.get(f"/v1/airlines/iata/{code}")
+            for a in found if isinstance(found, list) else []:
+                if isinstance(a, dict) and a.get("icao") and a.get("active", True) is not False:
+                    codes.add(a["icao"].upper())
+    except AirframesError:
+        pass
+    return codes
+
+
+def flight_matches(candidate_fields: list[Any], codes: set[str], number: int, suffix: str) -> bool:
+    for f in candidate_fields:
+        p = _norm(f)
+        if p and p[0] in codes and p[1] == number and (not suffix or p[2] == suffix):
+            return True
+    return False
+
+
 def _flight_id(flight_id: int | str) -> str | None:
     s = str(flight_id).strip()
     return s if s.isdigit() else None
 
 
 def register(mcp: MCPServer, api: AirframesClient) -> None:
+    @mcp.tool(annotations=READ_ONLY)
+    async def find_flight(flight_number: str, messages: int = 5) -> dict[str, Any]:
+        """Find a flight by its flight number, as seen on Flightradar24 or a departures
+        board, and return the aircraft, route, status, latest position and latest messages
+        in one step.
+
+        Args:
+            flight_number: Any common form: IATA ("WS2", "BA173"), ICAO callsign ("WJA2",
+                "BAW173A") or ACARS style ("WS0002"). Spaces are ignored.
+            messages: How many of the flight's latest messages to include (0-20, default 5).
+
+        Matches current and recent flights only. For older flights, use the aircraft's
+        registration with recent_messages.
+        """
+        parsed = parse_flight_number(flight_number)
+        if not parsed:
+            return {"found": False, "error": f"'{flight_number}' doesn't look like a flight number "
+                                             "(expected e.g. WS2, WJA2 or WS0002)"}
+        code, number, suffix = parsed
+        codes = await airline_codes(api, code)
+        tried: list[dict[str, Any]] = []
+        candidates: list[dict[str, Any]] = []
+
+        # 1. Live entity cache: every live flight with callsign, tail and position.
+        try:
+            live = await api.get("/v1/flights/live", {"limit": 15000})
+            hits = [f for f in (live or []) if isinstance(f, dict) and flight_matches(
+                [f.get("flightIata"), f.get("flightIcao"), f.get("flightRaw")], codes, number, suffix)]
+            tried.append({"source": "live", "ok": True, "matches": len(hits)})
+            for f in hits:
+                pos = f.get("position") or {}
+                candidates.append({
+                    "flightId": int(f["dbId"]) if str(f.get("dbId") or "").isdigit() else None,
+                    "callsign": f.get("flightIcao") or f.get("flightRaw"), "flightIata": f.get("flightIata"),
+                    "tail": f.get("tail"), "icao": f.get("hex"), "from": f.get("departure"),
+                    "to": f.get("arrival"), "status": f.get("status"), "lastSource": f.get("source"),
+                    "lastSeen": f.get("lastSeenAt"),
+                    "position": {k: pos.get(k) for k in ("lat", "lon", "alt", "speed", "track")
+                                 if pos.get(k) is not None} or None,
+                })
+        except AirframesError as e:
+            tried.append({"source": "live", "ok": False, "error": str(e)})
+
+        # 2. Active flights, then 3. recent flights from the database.
+        if not candidates:
+            for source, path, params in (("active", "/v1/flights/active", None),
+                                         ("recent", "/v1/flights", {"limit": 500})):
+                try:
+                    rows = await api.get(path, params)
+                except AirframesError as e:
+                    tried.append({"source": source, "ok": False, "error": str(e)})
+                    continue
+                hits = [f for f in (rows or []) if isinstance(f, dict) and flight_matches(
+                    [f.get("flight"), f.get("flightIata"), f.get("flightIcao")], codes, number, suffix)]
+                tried.append({"source": source, "ok": True, "matches": len(hits)})
+                candidates += [{"flightId": f.get("id"), **summarise_flight(f)} for f in hits]
+                if candidates:
+                    break
+
+        if not candidates:
+            return {"found": False, "flight_number": flight_number, "airlineCodes": sorted(codes),
+                    "sourcesTried": tried,
+                    "note": "No current or recent flight matched. If you know the aircraft "
+                            "registration, recent_messages finds it directly."}
+
+        # Enrich the best match with full flight detail and its latest messages.
+        best = candidates[0]
+        fid = best.get("flightId")
+        detail = None
+        if fid:
+            try:
+                raw = await api.get(f"/v1/flights/{fid}")
+                if isinstance(raw, dict):
+                    detail = summarise_flight(raw)
+            except AirframesError:
+                pass
+        latest: list[dict[str, Any]] = []
+        n = clamp(messages, 0, 20)
+        if fid and n:
+            try:
+                latest = await fetch_messages(api, {"flight_id": fid}, limit=n, hours=24)
+            except AirframesError:
+                pass
+        result: dict[str, Any] = {
+            "found": True,
+            "flight_number": flight_number,
+            "source": next(t["source"] for t in tried if t.get("matches")),
+            "flight": {**best, **(detail or {})},
+            "latestMessages": latest,
+        }
+        if len(candidates) > 1:
+            result["otherMatches"] = candidates[1:6]
+        return result
+
     @mcp.tool(annotations=READ_ONLY)
     async def get_flight(flight_id: int) -> dict[str, Any]:
         """Details of one flight on Airframes.io: callsign, aircraft, airline, route,
@@ -63,7 +199,8 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
 
     @mcp.tool(annotations=READ_ONLY)
     async def flight_messages(
-        flight_id: int, limit: int = 30, hours: int = 24, text: str | None = None, labels: str | None = None
+        flight_id: int, limit: int = 30, hours: int = 24, text: str | None = None,
+        labels: str | None = None, include_link_messages: bool = False,
     ) -> dict[str, Any]:
         """ACARS/VDL/HFDL messages Airframes received for one flight, newest first.
         Copies heard by several stations are merged, with heardBy listing the stations.
@@ -74,6 +211,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             hours: How far back to look (1-168, default 24).
             text: Only messages whose text contains this (case-insensitive).
             labels: Comma-separated ACARS labels to include, e.g. "H1,5Z".
+            include_link_messages: Include link-level housekeeping (_d, Q0, SQ). Default off.
         """
         fid = _flight_id(flight_id)
         if fid is None:
@@ -82,6 +220,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             msgs = await fetch_messages(
                 api, {"flight_id": fid, "text": text, "labels": labels},
                 limit=clamp(limit, 1, 100), hours=clamp(hours, 1, 168),
+                include_link_messages=include_link_messages,
             )
         except AirframesError as e:
             return {"found": False, "error": str(e)}
