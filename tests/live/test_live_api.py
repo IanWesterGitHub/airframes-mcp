@@ -125,8 +125,15 @@ async def test_tools_find_flight_end_to_end(recent):
     _, rows = recent
     candidates = [m for m in rows if real_flight_number(m.get("flightNumber"))
                   and isinstance(m.get("flight"), dict) and m["flight"].get("id")]
+    if not os.environ.get("AIRFRAMES_API_KEY"):
+        # Keyless, find_flight finds flights by spotting the callsign in message text
+        # (see #31), so test with a flight whose messages do carry it.
+        def callsign_in_text(m):
+            cs = m["flight"].get("flightIcao") or m["flight"].get("flight")
+            return bool(cs) and str(cs).upper() in str(m.get("text") or "").upper()
+        candidates = [m for m in candidates if callsign_in_text(m)]
     if not candidates:
-        pytest.skip("no linked airline flights in the sample")
+        pytest.skip("no suitable linked airline flights in the sample")
     target = real_flight_number(candidates[0]["flightNumber"])
     out = await call("find_flight", {"flight_number": target, "messages": 1})
     assert out["found"], f"find_flight couldn't find {target}: {out.get('sourcesTried')}"
