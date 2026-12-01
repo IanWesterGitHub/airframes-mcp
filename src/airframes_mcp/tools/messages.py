@@ -9,6 +9,7 @@ from typing import Any, Literal
 from mcp.server.mcpserver import MCPServer
 
 from airframes_mcp.client import AirframesClient, AirframesError
+from airframes_mcp.positions import decode_position, report_time
 from airframes_mcp.shaping import (
     clamp, clean_flight_number, flight_key, norm_tail, parse_flight_number, pick,
     real_flight_number,
@@ -31,6 +32,12 @@ def summarise_message(raw: dict[str, Any]) -> dict[str, Any]:
         out["flightNumber"] = fn
     else:
         out.pop("flightNumber", None)
+    pos = decode_position(raw.get("text"), raw.get("label"))
+    if pos:
+        at = report_time(pos, raw.get("timestamp"))
+        if at:
+            pos["reportedAt"] = at
+        out["position"] = pos
     text = out.get("text")
     if isinstance(text, str) and len(text) > MAX_TEXT:
         out["text"] = text[:MAX_TEXT] + "…"

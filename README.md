@@ -11,6 +11,7 @@ An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airfram
 | `find_airframe` | Looks up an aircraft by registration (`G-EUUA`) or ICAO hex address (`400A0B`). Returns its type, operator, airline, military/PIA/LADD flags and message count. |
 | `find_flight` | Finds a flight by flight number in any form (`WS2`, `WJA2`, `WS0002`). Returns the aircraft, route, status, latest position and latest messages in one step. |
 | `recent_messages` | Shows an aircraft's recent ACARS/VDL/HFDL messages, with optional text and label filters. Copies heard by several stations are merged, and `heardBy` lists those stations. Each message includes a `flightId`. |
+| `flight_track` | Builds a flight's or aircraft's track from the position reports in its messages (ARINC `POS`, KLM-style `POS`, label 16, `FST01`, CPDLC/ADS-C logons, labels 83 and 1L): time, position, altitude, waypoints, oldest first. |
 | `get_flight` | Shows one flight: callsign, aircraft, airline, route, times, gates, phase, last position and recent events. |
 | `flight_messages` | Lists all messages for one flight, newest first. |
 | `station_status` | Shows a feeder station's status: details, equipment, published position (and whether it's owner-set, GeoIP or privacy-fuzzed), last report, lifetime and last-hour message counts, per-feed live status (feed-gateway stations) and coverage extent. |
@@ -20,6 +21,8 @@ An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airfram
 | `search_messages` | Searches messages by keyword and/or ACARS label, across the whole network or narrowed by station, aircraft, airline, military flag or time. Can group results by flight. |
 | `find_alerts` | Finds alert-worthy messages (emergency, medical, diversion, fire/smoke, security, severe weather) across the network, a station or an aircraft, acarshub-style. Matches whole words and shows which keywords hit. Custom keyword lists are supported. |
 | `station_aircraft` | Lists every aircraft a station heard in a time window, one row per aircraft (type, operator, military flag, flight numbers, message count, first and last heard). Can be filtered to military or civil aircraft. |
+
+Messages that contain a recognised position report carry a decoded `position` (lat/lon, altitude, time, waypoints and, for ARINC reports, temperature and wind). Only layouts checked against real traffic are decoded, so unrecognised text is left alone rather than guessed.
 
 Station and search tools take `hours`, `minutes`, or an explicit UTC window with `since`/`until` (e.g. `06:00`–`12:00`), so a busy day can be covered in slices.
 
@@ -136,7 +139,7 @@ Tools are grouped by topic in `src/airframes_mcp/tools/` (`airframes.py`, `messa
 ## Roadmap
 
 - Active flights in an area or at an airport
-- ACARS message decoding
+- More position formats, and full message decoding with an API key (`/v1/acars/decode`)
 
 Ideas and pull requests are welcome.
 

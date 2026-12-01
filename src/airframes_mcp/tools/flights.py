@@ -11,7 +11,9 @@ from mcp.server.mcpserver import MCPServer
 from airframes_mcp.client import AirframesClient, AirframesError
 from airframes_mcp.shaping import clamp, parse_flight_number, pick
 from airframes_mcp.tools import READ_ONLY
-from airframes_mcp.tools.messages import fetch_messages, fetch_raw_messages
+from airframes_mcp.positions import decode_position, report_time
+from airframes_mcp.tools.airframes import resolve_airframe
+from airframes_mcp.tools.messages import fetch_messages, fetch_raw_messages, link_filter
 
 FLIGHT_FIELDS = (
     "id", "flight", "flightIcao", "flightIata", "status", "phase", "phaseAt",
@@ -105,6 +107,37 @@ def flight_matches(candidate_fields: list[Any], codes: set[str], number: int, su
         if p and p[0] in codes and p[1] == number and (not suffix or p[2] == suffix):
             return True
     return False
+
+
+MAX_TRACK_POINTS = 150
+
+
+def build_track(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Positions decoded from messages (or given by the API), oldest first, one per report."""
+    points: dict[tuple, dict[str, Any]] = {}
+    for m in rows:
+        pos = decode_position(m.get("text"), m.get("label"))
+        if pos:
+            at = report_time(pos, m.get("timestamp")) or m.get("timestamp")
+        elif isinstance(m.get("latitude"), (int, float)) and isinstance(m.get("longitude"), (int, float)) \
+                and (m["latitude"] or m["longitude"]):
+            pos = {"format": "api", "lat": round(m["latitude"], 4), "lon": round(m["longitude"], 4)}
+            if isinstance(m.get("altitude"), (int, float)):
+                pos["altitudeFt"] = int(m["altitude"])
+            at = m.get("timestamp")
+        else:
+            continue
+        key = (round(pos["lat"], 2), round(pos["lon"], 2), str(at)[:16])
+        point = points.get(key)
+        if point is None:
+            point = points[key] = {"at": at, **{k: v for k, v in pos.items() if k != "time"},
+                                   "label": m.get("label"), "heardBy": 0}
+        point["heardBy"] += 1
+    track = sorted(points.values(), key=lambda p: str(p["at"]))
+    if len(track) > MAX_TRACK_POINTS:   # thin evenly, keeping first and last
+        step = (len(track) - 1) / (MAX_TRACK_POINTS - 1)
+        track = [track[round(i * step)] for i in range(MAX_TRACK_POINTS)]
+    return track
 
 
 def _flight_id(flight_id: int | str) -> str | None:
@@ -235,6 +268,67 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         }
         if len(candidates) > 1:
             result["otherMatches"] = candidates[1:6]
+        return result
+
+    @mcp.tool(annotations=READ_ONLY)
+    async def flight_track(
+        flight_id: int | None = None,
+        aircraft: str | None = None,
+        hours: int = 12,
+    ) -> dict[str, Any]:
+        """Track of a flight or aircraft built from the position reports in its messages:
+        ARINC POS reports, KLM-style POS, label 16, FST flight status, CPDLC/ADS-C logons,
+        label 83 and label 1L. Each point has time, lat/lon, altitude where reported,
+        waypoints, and the decoded format. Oldest first. Use this for "where has it been?"
+        or "show its route so far".
+
+        Args:
+            flight_id: Airframes flight id (from find_flight, recent_messages...).
+            aircraft: Or a registration / ICAO hex, for all its flights in the window.
+            hours: How far back to look (1-48, default 12).
+
+        Only formats with confirmed layouts are decoded, so aircraft that report positions
+        in other formats (or only via ADS-B) may have few or no points.
+        """
+        if not flight_id and not (aircraft and aircraft.strip()):
+            return {"found": False, "error": "Give a flight_id or an aircraft."}
+        params: dict[str, Any] = {}
+        scope: dict[str, Any] = {}
+        try:
+            if flight_id:
+                fid = _flight_id(flight_id)
+                if fid is None:
+                    return {"found": False, "error": "flight_id must be a number"}
+                params["flight_id"] = fid
+                scope["flightId"] = int(fid)
+            else:
+                af, _, _ = await resolve_airframe(api, aircraft)
+                if not af:
+                    return {"found": False, "error": f"Aircraft '{aircraft}' not in the Airframes database."}
+                params["airframe_ids"] = af.get("id")
+                scope.update(tail=af.get("tail"), icao=af.get("icao"), type=af.get("icaoType"))
+            rows, truncated = await fetch_raw_messages(
+                api, link_filter(params, False), hours=clamp(hours, 1, 48), max_pages=20)
+        except AirframesError as e:
+            return {"found": False, "error": str(e)}
+        track = build_track(rows)
+        result: dict[str, Any] = {
+            "found": bool(track), **scope, "hours": clamp(hours, 1, 48),
+            "messagesScanned": len(rows), "points": len(track),
+        }
+        if track:
+            result["first"] = track[0]
+            result["last"] = track[-1]
+            result["track"] = track
+            formats: dict[str, int] = {}
+            for p in track:
+                formats[p["format"]] = formats.get(p["format"], 0) + 1
+            result["byFormat"] = formats
+        else:
+            result["note"] = ("No decodable position reports in these messages. The aircraft may "
+                              "report positions in a format not yet supported, or only via ADS-B.")
+        if truncated:
+            result["note"] = "Only the most recent 2,000 messages were scanned; older points may be missing."
         return result
 
     @mcp.tool(annotations=READ_ONLY)
