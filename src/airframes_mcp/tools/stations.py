@@ -17,7 +17,7 @@ from urllib.parse import quote
 from mcp.server.mcpserver import MCPServer
 
 from airframes_mcp.client import AirframesClient, AirframesError
-from airframes_mcp.shaping import clamp, pick
+from airframes_mcp.shaping import clamp, flight_key, norm_tail, pick, real_flight_number
 from airframes_mcp.tools import READ_ONLY
 from airframes_mcp.tools.messages import (
     LINK_LABELS, WindowError, fetch_messages, fetch_raw_messages, link_filter, resolve_window,
@@ -50,7 +50,12 @@ SCAN_PAGES = 50   # 50 x 100 messages
 
 
 def aggregate_aircraft(rows: list[dict[str, Any]], military_filter: str = "all") -> list[dict[str, Any]]:
-    """Group raw messages into one row per aircraft, busiest first."""
+    """Group raw messages into one row per aircraft, busiest first.
+
+    Rows are matched on the registration (normalised: 'G-IPDP' == 'GIPDP'), so a copy
+    with no ICAO hex merges into the full one. Junk and placeholder flight numbers
+    (ZD0000, GS0001...) are left out of 'flights'.
+    """
     by: dict[str, dict[str, Any]] = {}
     for m in rows:
         if m.get("label") in LINK_LABELS:
@@ -58,25 +63,32 @@ def aggregate_aircraft(rows: list[dict[str, Any]], military_filter: str = "all")
         af = m.get("airframe") if isinstance(m.get("airframe"), dict) else {}
         tail = m.get("tail") or af.get("tail")
         icao = af.get("icao") or m.get("fromHex")
-        key = str(af.get("id") or tail or icao or "")
+        key = norm_tail(tail) or str(af.get("id") or "") or (str(icao).upper() if icao else "")
         if not key:
             continue
         row = by.get(key)
         if row is None:
-            row = by[key] = {
-                "tail": tail, "icao": icao, "type": af.get("icaoType"),
-                "operator": af.get("owner") or ((af.get("airline") or {}).get("name") if isinstance(af.get("airline"), dict) else None),
-                "military": af.get("military") if "military" in af else (True if military_filter == "military" else None),
-                "flights": [], "messages": 0, "firstHeard": m.get("timestamp"), "lastHeard": m.get("timestamp"),
-                "_ids": set(),
-            }
-        # Count each message once even if the API returns repeated rows.
+            row = by[key] = {"tail": tail, "flights": [], "messages": 0, "firstHeard": None,
+                             "lastHeard": None, "_ids": set()}
+        # Fill in details from whichever copy has them.
+        if not row.get("icao") and icao:
+            row["icao"] = icao
+        if not row.get("type") and af.get("icaoType"):
+            row["type"] = af["icaoType"]
+        operator = af.get("owner") or ((af.get("airline") or {}).get("name")
+                                       if isinstance(af.get("airline"), dict) else None)
+        if not row.get("operator") and operator:
+            row["operator"] = operator
+        if "military" in af and af.get("military") is not None:
+            row["military"] = row.get("military") or af["military"]
+        elif military_filter == "military":
+            row["military"] = True
         mid = m.get("id")
         if mid in row["_ids"]:
             continue
         row["_ids"].add(mid)
         row["messages"] += 1
-        fn = m.get("flightNumber")
+        fn = real_flight_number(m.get("flightNumber"))
         if fn and fn not in row["flights"]:
             row["flights"].append(fn)
         ts = m.get("timestamp")
@@ -88,12 +100,15 @@ def aggregate_aircraft(rows: list[dict[str, Any]], military_filter: str = "all")
     out = []
     for row in by.values():
         row.pop("_ids", None)
-        out.append({k: v for k, v in row.items() if v not in (None, [], "")})
+        ordered = {k: row.get(k) for k in ("tail", "icao", "type", "operator", "military", "flights",
+                                           "messages", "firstHeard", "lastHeard")}
+        out.append({k: v for k, v in ordered.items() if v not in (None, [], "")})
     out.sort(key=lambda r: (-r["messages"], str(r.get("tail") or "")))
     return out
 
 
 _AIRLINE = re.compile(r"^([A-Z]{3}|[A-Z0-9]{2})\d")
+NO_AIRLINE = "(no airline: placeholder or missing flight number)"
 
 
 def _coverage_note(result: dict[str, Any], rows: list[dict[str, Any]], truncated: bool) -> None:
@@ -132,17 +147,19 @@ def summarise_station_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
             by_label[m["label"]] += 1
         if m.get("sourceType"):
             by_type[m["sourceType"]] += 1
-        fn = m.get("flightNumber")
+        fn = real_flight_number(m.get("flightNumber"))
         if fn:
-            flights.add(fn)
-            am = _AIRLINE.match(str(fn))
+            flights.add(flight_key(fn))
+            am = _AIRLINE.match(fn)
             if am:
                 airlines[am.group(1)] += 1
+        else:
+            airlines[NO_AIRLINE] += 1
         if isinstance(m.get("level"), (int, float)):
             levels.append(float(m["level"]))
         lat, lon = m.get("latitude"), m.get("longitude")
         if isinstance(lat, (int, float)) and isinstance(lon, (int, float)) and (lat or lon):
-            who = {"tail": m.get("tail"), "flight": fn, "lat": round(lat, 3), "lon": round(lon, 3),
+            who = {"tail": m.get("tail"), "flight": fn or None, "lat": round(lat, 3), "lon": round(lon, 3),
                    "at": m.get("timestamp")}
             for key, better in (("northmost", lambda a, b: a["lat"] > b["lat"]),
                                 ("southmost", lambda a, b: a["lat"] < b["lat"]),

@@ -9,7 +9,10 @@ from typing import Any, Literal
 from mcp.server.mcpserver import MCPServer
 
 from airframes_mcp.client import AirframesClient, AirframesError
-from airframes_mcp.shaping import clamp, pick
+from airframes_mcp.shaping import (
+    clamp, clean_flight_number, flight_key, norm_tail, parse_flight_number, pick,
+    real_flight_number,
+)
 from airframes_mcp.tools import READ_ONLY
 from airframes_mcp.tools.airframes import resolve_airframe
 
@@ -23,6 +26,11 @@ MESSAGE_FIELDS = (
 
 def summarise_message(raw: dict[str, Any]) -> dict[str, Any]:
     out = pick(raw, MESSAGE_FIELDS, nested=("station", "departingAirport", "destinationAirport"))
+    fn = clean_flight_number(raw.get("flightNumber"))
+    if fn:
+        out["flightNumber"] = fn
+    else:
+        out.pop("flightNumber", None)
     text = out.get("text")
     if isinstance(text, str) and len(text) > MAX_TEXT:
         out["text"] = text[:MAX_TEXT] + "…"
@@ -351,20 +359,44 @@ SEARCH_PAGES = 10   # network-wide searches: up to 1,000 rows per call
 
 
 def group_by_flight_fn(msgs: list[dict[str, Any]], per_flight: int = 3) -> list[dict[str, Any]]:
-    """One entry per flight (or per aircraft when no flight id), newest first."""
+    """One entry per flight, newest first.
+
+    Messages are grouped by aircraft + flight number, so planned/final copies that the
+    API files under different flight ids (or none) still land in one group. Without a
+    real flight number, the flight id is used, then the aircraft alone.
+    """
     groups: dict[Any, dict[str, Any]] = {}
     for m in msgs:
-        key = m.get("flightId") or m.get("tail") or m.get("flightNumber") or m.get("id")
+        tail = norm_tail(m.get("tail"))
+        fn = real_flight_number(m.get("flightNumber"))
+        if fn:
+            # Same aircraft + same flight number, whether written IATA (BA117) or ICAO (BAW117).
+            p = parse_flight_number(fn)
+            key: Any = ("fn", tail, f"{p[1]}{p[2]}") if tail and p else ("fn", None, flight_key(fn))
+        elif m.get("flightId"):
+            key = ("id", m["flightId"])
+        else:
+            key = ("tail", tail or m.get("id"))
         g = groups.get(key)
         if g is None:
-            g = groups[key] = {k: m.get(k) for k in ("flightId", "flightNumber", "tail") if m.get(k)}
-            g.update(matches=0, lastAt=m.get("timestamp"), firstAt=m.get("timestamp"), messages=[])
+            g = groups[key] = {k: m.get(k) for k in ("flightNumber", "tail") if m.get(k)}
+            g.update(flightIds=[], matches=0, lastAt=m.get("timestamp"), firstAt=m.get("timestamp"),
+                     messages=[])
+        fid = m.get("flightId")
+        if fid and fid not in g["flightIds"]:
+            g["flightIds"].append(fid)
         g["matches"] += 1
         g["firstAt"] = m.get("timestamp") or g["firstAt"]
         if len(g["messages"]) < per_flight:
-            g["messages"].append({k: v for k, v in m.items() if k not in ("flightId", "flightNumber", "tail")})
-    return list(groups.values())
-
+            g["messages"].append({k: v for k, v in m.items() if k not in ("flightNumber", "tail")})
+    out = []
+    for g in groups.values():
+        if not g["flightIds"]:
+            g.pop("flightIds")
+        elif len(g["flightIds"]) == 1:
+            g["flightId"] = g.pop("flightIds")[0]
+        out.append(g)
+    return out
 
 _AIRLINE_PREFIX = re.compile(r"^([A-Z]{3}|[A-Z0-9]{2})\d")
 

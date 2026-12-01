@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime, timezone
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
 from airframes_mcp.client import AirframesClient, AirframesError
-from airframes_mcp.shaping import clamp, pick
+from airframes_mcp.shaping import clamp, parse_flight_number, pick
 from airframes_mcp.tools import READ_ONLY
 from airframes_mcp.tools.messages import fetch_messages, fetch_raw_messages
 
@@ -18,15 +19,52 @@ FLIGHT_FIELDS = (
     "departureGateScheduled", "departureGateActual",
     "arrivalTimeScheduled", "arrivalTimeEstimated", "arrivalTimeActual",
     "arrivalGateScheduled", "arrivalGateActual",
-    "latitude", "longitude", "altitude", "track", "groundSpeed", "groundSpeedAt",
+    "latitude", "longitude", "altitude", "track", "groundSpeed",
     "messagesCount", "lastSource", "createdAt", "updatedAt",
 )
 
 MAX_EVENTS = 15
 
 
+STALE_MINUTES = 15
+
+
+def _when(value: Any) -> datetime | None:
+    if isinstance(value, (int, float)):
+        return datetime.fromtimestamp(value / (1000 if value > 1e11 else 1), timezone.utc)
+    if isinstance(value, str) and value:
+        try:
+            return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    return None
+
+
+def _age(out: dict[str, Any], name: str, at: datetime | None, now: datetime) -> None:
+    """Add <name>At (ISO), <name>AgeMinutes and, when old, <name>Stale."""
+    if at is None:
+        return
+    mins = max(0, round((now - at).total_seconds() / 60))
+    out[f"{name}At"] = at.isoformat(timespec="seconds").replace("+00:00", "Z")
+    out[f"{name}AgeMinutes"] = mins
+    if mins > STALE_MINUTES:
+        out[f"{name}Stale"] = True
+
+
 def summarise_flight(raw: dict[str, Any]) -> dict[str, Any]:
     out = pick(raw, FLIGHT_FIELDS, nested=("airframe", "airline", "departingAirport", "destinationAirport"))
+    now = datetime.now(timezone.utc)
+    # Position time: the newest recorded position (the flight record itself has none).
+    positions = [p for p in raw.get("positions") or [] if isinstance(p, dict) and _when(p.get("createdAt"))]
+    if positions:
+        newest = max(positions, key=lambda p: _when(p["createdAt"]))
+        _age(out, "position", _when(newest["createdAt"]), now)
+        out["positionsRecorded"] = len(positions)
+    elif out.get("latitude") is not None:
+        out["positionNote"] = ("The API gives no time for this position; it may be older than "
+                               "updatedAt suggests.")
+    if out.get("groundSpeed") is not None:
+        _age(out, "groundSpeed", _when(raw.get("groundSpeedAt")), now)
     events = [e for e in (raw.get("events") or []) if isinstance(e, dict)]
     if events:
         events.sort(key=lambda e: str(e.get("eventAt") or e.get("createdAt") or ""), reverse=True)
@@ -37,15 +75,6 @@ def summarise_flight(raw: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-
-
-def parse_flight_number(value: str) -> tuple[str, int, str] | None:
-    """Split 'WS2', 'WJA2', 'WS0002', 'BA 173A' into (airline code, number, suffix)."""
-    s = re.sub(r"[\s-]", "", value.upper())
-    m = re.match(r"^([A-Z]{3}|[A-Z0-9]{2})(\d{1,4})([A-Z]?)$", s)
-    if not m:
-        return None
-    return m.group(1), int(m.group(2)), m.group(3)
 
 
 def _norm(value: Any) -> tuple[str, int, str] | None:
@@ -212,6 +241,10 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
     async def get_flight(flight_id: int) -> dict[str, Any]:
         """Details of one flight on Airframes.io: callsign, aircraft, airline, route,
         scheduled/estimated/actual times, gates, phase, last known position and recent events.
+
+        positionAt / groundSpeedAt say when the position and speed were reported, with
+        their age in minutes; "...Stale": true means older than 15 minutes (common over
+        oceans), so don't base arrival estimates on them.
 
         Args:
             flight_id: Numeric Airframes flight id (shown as flightId in recent_messages results).

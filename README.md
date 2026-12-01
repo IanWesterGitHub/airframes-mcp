@@ -111,6 +111,12 @@ AIRFRAMES_API_KEY=af_... MCP_TRANSPORT=http airframes-mcp  # HTTP on :8000/mcp
 | `MCP_AUTH_TOKEN` | – | If set, HTTP requests must send the token as `X-API-Key`, `X-Auth-Token` or `Authorization: Bearer` (for internet-exposed instances) |
 | `MCP_ALLOWED_HOSTS` | – | Comma-separated Host headers to allow (turns on DNS-rebinding protection) |
 
+## Updating
+
+Redeploy the stack with "pull" (in Dockhand or Portainer, or `docker compose pull && docker compose up -d`). When a new version adds or changes tools:
+- **Custom connector** (claude.ai, phone, Desktop): start a **new chat**. Existing chats keep the tool list they started with.
+- **Claude Desktop config file** (stdio / `mcp-remote`): quit Claude Desktop completely (⌘Q) and reopen it.
+
 ## Development
 
 ```bash
