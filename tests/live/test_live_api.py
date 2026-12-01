@@ -93,7 +93,10 @@ async def test_messages_shape_and_filters(recent):
     assert all(isinstance(m["id"], int) for m in rows), "message ids are no longer integers"
     assert not any(m["label"] in ("_d", "Q0", "SQ") for m in rows), "exclude_labels was ignored"
     latest = max(datetime.fromisoformat(m["timestamp"].replace("Z", "+00:00")) for m in rows)
-    assert latest <= until + timedelta(seconds=1), "until was ignored"
+    over = (latest - until).total_seconds()
+    newer = sum(1 for m in rows if datetime.fromisoformat(m["timestamp"].replace("Z", "+00:00")) > until)
+    assert over <= 1, (f"until was ignored: newest message is {over:.0f}s after until "
+                       f"({newer}/{len(rows)} messages newer than until={iso(until)})")
 
 
 async def test_paging_with_before_id(api, recent):
