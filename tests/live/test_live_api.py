@@ -127,7 +127,7 @@ async def test_tools_find_flight_end_to_end(recent):
                   and isinstance(m.get("flight"), dict) and m["flight"].get("id")]
     if not os.environ.get("AIRFRAMES_API_KEY"):
         # Keyless, find_flight finds flights by spotting the callsign in message text
-        # (see #31), so test with a flight whose messages do carry it.
+        # (see #32), so test with a flight whose messages do carry it.
         def callsign_in_text(m):
             cs = m["flight"].get("flightIcao") or m["flight"].get("flight")
             return bool(cs) and str(cs).upper() in str(m.get("text") or "").upper()
