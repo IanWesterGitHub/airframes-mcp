@@ -10,7 +10,7 @@ from mcp.server.mcpserver import MCPServer
 from airframes_mcp.client import AirframesClient, AirframesError
 from airframes_mcp.shaping import clamp, pick
 from airframes_mcp.tools import READ_ONLY
-from airframes_mcp.tools.messages import fetch_messages
+from airframes_mcp.tools.messages import fetch_messages, fetch_raw_messages
 
 FLIGHT_FIELDS = (
     "id", "flight", "flightIcao", "flightIata", "status", "phase", "phaseAt",
@@ -95,8 +95,10 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
                 "BAW173A") or ACARS style ("WS0002"). Spaces are ignored.
             messages: How many of the flight's latest messages to include (0-20, default 5).
 
-        Matches current and recent flights only. For older flights, use the aircraft's
-        registration with recent_messages.
+        Matches current and recent flights only. With an API key it uses Airframes' live
+        flight list; without one it searches the last 12 hours of messages for the
+        callsign, which finds most airline flights but not all. For older flights, use
+        the aircraft's registration with recent_messages.
         """
         parsed = parse_flight_number(flight_number)
         if not parsed:
@@ -143,6 +145,34 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
                 if candidates:
                     break
 
+        # 4. Keyless fallback: many messages carry the callsign in their text (e.g. "POS02 WJA2/...").
+        #    Search recent messages for it, then confirm on the structured flight number.
+        if not candidates:
+            seen_ids: set[int] = set()
+            for callsign in sorted({f"{c}{number}{suffix}" for c in codes}, key=len, reverse=True):
+                try:
+                    rows, _ = await fetch_raw_messages(api, {"text": callsign}, hours=12, max_pages=2)
+                except AirframesError as e:
+                    tried.append({"source": f"messages:{callsign}", "ok": False, "error": str(e)})
+                    continue
+                hits = 0
+                for m in rows:
+                    flight = m.get("flight") if isinstance(m.get("flight"), dict) else {}
+                    fields = [m.get("flightNumber"), flight.get("flight"), flight.get("flightIcao"),
+                              flight.get("flightIata")]
+                    fid = flight.get("id")
+                    if not fid or fid in seen_ids or not flight_matches(fields, codes, number, suffix):
+                        continue
+                    seen_ids.add(fid)
+                    hits += 1
+                    af = m.get("airframe") if isinstance(m.get("airframe"), dict) else {}
+                    candidates.append({"flightId": fid, "callsign": flight.get("flightIcao") or flight.get("flight"),
+                                       "tail": m.get("tail") or af.get("tail"), "icao": af.get("icao"),
+                                       "lastMessageAt": m.get("timestamp")})
+                tried.append({"source": f"messages:{callsign}", "ok": True, "matches": hits})
+                if candidates:
+                    break
+
         if not candidates:
             return {"found": False, "flight_number": flight_number, "airlineCodes": sorted(codes),
                     "sourcesTried": tried,
@@ -170,7 +200,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         result: dict[str, Any] = {
             "found": True,
             "flight_number": flight_number,
-            "source": next(t["source"] for t in tried if t.get("matches")),
+            "source": next(t["source"].split(":")[0] for t in tried if t.get("matches")),
             "flight": {**best, **(detail or {})},
             "latestMessages": latest,
         }

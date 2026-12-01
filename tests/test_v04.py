@@ -76,9 +76,31 @@ async def test_find_flight_not_found_reports_sources(api):
     api.get("/v1/flights/live").respond(json=LIVE)
     api.get("/v1/flights/active").respond(401)
     api.get("/v1/flights").respond(json=[])
+    api.get("/v1/messages").respond(json=[])
     out = await call("find_flight", {"flight_number": "WS999"})
     assert out["found"] is False and out["airlineCodes"] == ["WJA", "WS"]
-    assert [t["source"] for t in out["sourcesTried"]] == ["live", "active", "recent"]
+    assert [t["source"] for t in out["sourcesTried"]] == ["live", "active", "recent",
+                                                          "messages:WJA999", "messages:WS999"]
+
+
+async def test_find_flight_keyless_message_text_fallback(api):
+    _airline_routes(api)
+    api.get("/v1/flights/live").respond(401)
+    api.get("/v1/flights/active").respond(401)
+    api.get("/v1/flights").respond(json=[])
+    near_miss = {"id": 3, "label": "H1", "text": "POS02 WJA20/...", "flightNumber": "WS0020",
+                 "flight": {"id": 888, "flight": "WS20"}, "timestamp": "2026-12-01T12:12:00Z"}
+    hit = {"id": 2, "label": "16", "text": "POS02      WJA2/01011212CYYCEGLL", "flightNumber": "WS0002",
+           "tail": "C-GUDH", "airframe": {"tail": "C-GUDH", "icao": "C079CE"},
+           "flight": {"id": 5559554057, "flight": "WS2"}, "timestamp": "2026-12-01T12:12:40Z"}
+    search = api.get("/v1/messages", params={"text": "WJA2"}).respond(json=[near_miss, hit])
+    api.get("/v1/messages", params={"flight_id": "5559554057"}).respond(json=[hit])
+    api.get("/v1/flights/5559554057").respond(json={"id": 5559554057, "flight": "WS2", "phase": "airborne"})
+    out = await call("find_flight", {"flight_number": "WS2", "messages": 2})
+    assert search.called
+    assert out["found"] and out["source"] == "messages"
+    assert out["flight"]["flightId"] == 5559554057 and out["flight"]["tail"] == "C-GUDH"
+    assert out["flight"]["phase"] == "airborne" and "otherMatches" not in out
 
 
 async def test_find_flight_rejects_garbage(api):
