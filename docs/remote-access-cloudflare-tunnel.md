@@ -2,11 +2,11 @@
 
 By default airframes-mcp runs on your home network, and Claude reaches it through Claude Desktop on a computer at home. That works on that computer, but not in Claude on the web, on your phone, or in voice mode in the car, and only while the computer is awake.
 
-This guide puts the server behind a **Cloudflare Tunnel** with a token, so you can add it to Claude as a **custom connector** that works everywhere, with no computer at home involved.
+This guide puts the server behind a **Cloudflare Tunnel** with a token, so you can add it to Claude as a **custom connector** (or to ChatGPT, Grok and other MCP clients) and use it everywhere, with no computer at home involved. It covers the server side; [the client guide](clients.md) covers adding it to your AI assistant.
 
 ```
-Claude (web / phone / desktop)
-        │  HTTPS + x-api-key header
+Claude / ChatGPT / Grok
+        │  HTTPS + token (header or URL)
         ▼
 Cloudflare  ──tunnel──►  cloudflared  ──►  airframes-mcp container
                          (your Pi/NAS)      (no ports published)
@@ -119,35 +119,13 @@ Open `https://airframes-mcp.example.com/mcp` in a browser. You should get:
 
 and the container log shows `401 Unauthorized`. Without the token, nobody gets in.
 
-## 5. Add it to Claude as a custom connector
+## 5. Connect your AI assistant
 
-1. In Claude, go to **Customize → Connectors → + Add → Add custom connector** (on Team and Enterprise plans an Owner adds it under **Organization settings → Connectors**).
-2. **Name:** `Airframes`
-3. **URL:** `https://airframes-mcp.example.com/mcp`, then **Continue**.
-4. Under **Authentication**, choose **No sign in**.
-5. Under **Request headers**, choose **`x-api-key`** and paste your token as the value (just the token, no "Bearer").
-6. Click **Add**, then enable it in a chat and try: *"Use Airframes to find flight BA117."*
-
-The connector then works in Claude on the web, the phone apps and Claude Desktop.
-
-## 6. Optional: add it to ChatGPT
-
-ChatGPT's custom MCP servers only offer OAuth, No Authentication or Mixed, with no way to add a request header. So put the token in the URL instead:
-
-1. In ChatGPT, open **Settings → Apps** (custom MCP servers may need Developer mode turned on under **Advanced settings**, depending on your plan) and create a custom MCP server / app.
-2. **URL:** `https://airframes-mcp.example.com/mcp?token=<your token>`
-3. **Authentication:** **No Authentication**.
-4. Create it, then try it in a chat.
-
-On Plus and Pro, custom MCP servers are read-only, which is fine: every tool here only reads.
-
-The trade-off: a token in a URL can end up in logs (Cloudflare, proxies, browser history). The service is read-only, so that's usually acceptable, but if the token leaks, change it (see below) and update both connectors.
+The server is ready. Follow **[Adding airframes-mcp to your AI assistant](clients.md)** for Claude (token as an `x-api-key` header), ChatGPT and Grok (token in the URL), and other MCP clients.
 
 ## Good to know
 
-- **The first 401 in the logs is normal.** When you add the connector, Claude probes the server before the header is configured, then looks for OAuth settings under `/.well-known/…`. The server answers 404 there on purpose, so Claude offers "No sign in". After that you should only see `200 OK`.
-- **Remove any older local setup.** If you previously added airframes-mcp to `claude_desktop_config.json` (stdio or `mcp-remote`), remove that entry once the connector works, or Claude Desktop will show two copies of every tool.
-- **Token options.** The server accepts the token as `X-API-Key`, `X-Auth-Token` or `Authorization: Bearer <token>`, or as `?token=<token>` on the URL for clients that can't set headers (such as ChatGPT). Prefer a header when the client supports one.
-- **Changing the token.** Update `MCP_AUTH_TOKEN`, redeploy the stack, then edit the connector in Claude and paste the new value.
+- **Token options.** The server accepts the token as `X-API-Key`, `X-Auth-Token` or `Authorization: Bearer <token>`, or as `?token=<token>` on the URL for clients that can't set headers (such as ChatGPT and Grok). Prefer a header when the client supports one.
+- **Changing the token.** Update `MCP_AUTH_TOKEN`, redeploy the stack, then update every client ([details](clients.md#changing-the-token)).
 - **Updating.** Redeploy the stack with "pull" to get the latest image. After a new version adds tools, start a new chat to see them.
 - **Security.** The server is read-only and only serves Airframes data, but keep the token private: it protects your API key's quota. To add an extra layer, Cloudflare WAF rules or rate limiting on the hostname work as normal.

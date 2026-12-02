@@ -2,9 +2,11 @@
 
 [![CI](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/ci.yml) [![Daily live API check](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/live.yml/badge.svg)](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/live.yml)
 
-An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airframes.io](https://airframes.io) API. It lets AI assistants such as Claude look up aircraft and ACARS data that Airframes feeders collect.
+An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airframes.io](https://airframes.io) API. It lets AI assistants such as Claude, ChatGPT and Grok look up aircraft and ACARS data that Airframes feeders collect.
 
 > **Status: early, read-only.** The Airframes API is still pre-release, so its endpoints may change. This project has no connection to Airframes.io and is not endorsed by it.
+
+**Guides:** setting up the server with Docker (this page) · [remote access with a Cloudflare Tunnel](docs/remote-access-cloudflare-tunnel.md) · [adding it to Claude, ChatGPT, Grok and other AI assistants](docs/clients.md)
 
 ## Tools
 
@@ -70,7 +72,7 @@ The server has **no authentication of its own**. Keep it on your LAN or behind T
 
 ### Exposing it to the internet (optional)
 
-To use the tools from Claude on the web or your phone without a computer at home, the server needs a public HTTPS address, for example through a Cloudflare Tunnel. **Protect it first.** Set a long random `MCP_AUTH_TOKEN` (32+ characters). Every request must then carry the token as `X-API-Key: <token>`, `X-Auth-Token: <token>` or `Authorization: Bearer <token>`, or as `?token=<token>` on the URL for clients that can't send headers, such as ChatGPT:
+To use the tools from Claude on the web or your phone without a computer at home, the server needs a public HTTPS address, for example through a Cloudflare Tunnel. **Protect it first.** Set a long random `MCP_AUTH_TOKEN` (32+ characters). Every request must then carry the token as `X-API-Key: <token>`, `X-Auth-Token: <token>` or `Authorization: Bearer <token>`, or as `?token=<token>` on the URL for clients that can't send headers, such as ChatGPT and Grok:
 
 ```yaml
     environment:
@@ -79,29 +81,11 @@ To use the tools from Claude on the web or your phone without a computer at home
       MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN}
 ```
 
-Then add it in Claude as a custom connector. **[Step-by-step guide: Cloudflare Tunnel + Claude custom connector](docs/remote-access-cloudflare-tunnel.md)**.
+Then put it behind HTTPS. **[Step-by-step guide: Cloudflare Tunnel](docs/remote-access-cloudflare-tunnel.md)**. Anyone who has the token can use your Airframes API key's quota, so keep it private. Leave `MCP_AUTH_TOKEN` unset for LAN-only instances.
 
-In short: use your public URL ending in `/mcp`. Under **Authentication** choose **No sign in**, and under **Request headers** add `x-api-key` with your token as the value. Anyone who has the token can use your Airframes API key's quota, so keep it private. Leave `MCP_AUTH_TOKEN` unset for LAN-only instances.
+### Connecting your AI assistant
 
-**ChatGPT** can't send custom headers: use `https://<host>/mcp?token=<token>` with **No Authentication** ([details](docs/remote-access-cloudflare-tunnel.md#6-optional-add-it-to-chatgpt)).
-
-### Connecting Claude Desktop
-
-**Local (stdio)**. Claude Desktop starts the container itself. Add this to `claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "airframes": {
-      "command": "docker",
-      "args": ["run", "--rm", "-i", "-e", "AIRFRAMES_API_KEY", "ghcr.io/ianwestergithub/airframes-mcp:latest"],
-      "env": { "AIRFRAMES_API_KEY": "af_your_key_here" }
-    }
-  }
-}
-```
-
-**Remote (HTTP)**. If the service is running on your NAS, add it in Claude as a custom connector at `http://<your-host>:8765/mcp`. An HTTPS URL may be required, depending on your client; a reverse proxy or Tailscale Serve can provide one.
+**[Adding airframes-mcp to your AI assistant](docs/clients.md)** covers Claude (custom connector, or Claude Desktop starting the container locally), ChatGPT, Grok and other MCP clients.
 
 ## Run it with Python
 
