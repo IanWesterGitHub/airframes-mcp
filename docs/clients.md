@@ -5,7 +5,7 @@ This page covers the **client side**: how to connect Claude, ChatGPT, Grok or an
 You need a running server first:
 
 - **On your own computer or home network:** see [Run it with Docker](../README.md#run-it-with-docker-recommended) in the README.
-- **Want it reachable from anywhere (the web, your phone, car)?:** put it behind a tunnel with a token, see [Remote access with a Cloudflare Tunnel](remote-access-cloudflare-tunnel.md).
+- **If you want it reachable from anywhere (the web, your phone, car):** put it behind a tunnel with a token, see [Remote access with a Cloudflare Tunnel](remote-access-cloudflare-tunnel.md).
 
 In the examples below, `https://airframes-mcp.example.com` is your public hostname and `<token>` is your `MCP_AUTH_TOKEN`.
 
