@@ -21,6 +21,11 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[dev]"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Install the ACARS decoder (used by decode_message)
+        run: npm ci --prefix decoder --no-audit --no-fund
       - run: pytest -q
 
   image:

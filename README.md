@@ -18,6 +18,7 @@ An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airfram
 | `flight_track` | Builds a flight's or aircraft's track from the position reports in its messages (ARINC `POS`, `POSA1`, KLM-style `POS`, label 16, `FST01`, CPDLC/ADS-C logons, labels 83 and 1L): time, position, altitude, waypoints, oldest first. |
 | `flights_in_area` | Lists flights Airframes is tracking right now around a point or a feeder station, nearest first: flight, tail, type, airline, route, phase, distance and bearing, altitude, speed and position age. Needs an API key. |
 | `airport_flights` | Shows an airport's current arrivals and departures (ICAO code, e.g. `EGCC`), with times, gates, phase and latest position. Needs an API key. |
+| `decode_message` | Decodes one ACARS message (by message id, or label and text) into readable fields with Airframes' open-source decoder: position reports, progress/ETA reports, flight plans and more. `recent_messages` and `flight_messages` take `decode: true` to do this for every message they return. |
 | `get_flight` | Shows one flight: callsign, aircraft, airline, route, times, gates, phase, last position and recent events. Missing origin/destination is filled from the flight's events or message text (with `routeSource`), and `arrivalChanges` flags a diversion or re-plan. |
 | `flight_messages` | Lists all messages for one flight, newest first. |
 | `station_status` | Shows a feeder station's status: details, equipment, published position (and whether it's owner-set, GeoIP or privacy-fuzzed), last report, lifetime and last-hour message counts, per-feed live status (feed-gateway stations) and coverage extent. |
@@ -40,7 +41,7 @@ Aircraft results flag `military`, and `pia`/`ladd` for aircraft in the FAA priva
 
 ## Do I need an Airframes API key?
 
-**No. airframes-mcp works without one.** 13 of its 15 tools run keyless; a key adds the two live-traffic tools and improves flight search:
+**No. airframes-mcp works without one.** 14 of its 16 tools run keyless (including message decoding); a key adds the two live-traffic tools and improves flight search:
 
 | Without a key | With a key |
 |---|---|
@@ -141,7 +142,7 @@ Tools are grouped by topic in `src/airframes_mcp/tools/` (`airframes.py`, `messa
 
 ## Roadmap
 
-- More position formats, and full message decoding with an API key (`/v1/acars/decode`)
+- More position formats
 
 Ideas and pull requests are welcome. If you spot an issue, please raise an Issue here on GitHub.
 
@@ -155,6 +156,10 @@ Every day at 05:23 UTC, a scheduled GitHub Actions job (`.github/workflows/live.
 If either fails, the job opens an `api-change` issue, or comments on the existing one, and closes it automatically once checks pass again. The job uses `AIRFRAMES_API_KEY` from the repository's Actions secrets if set, and runs keyless otherwise. To run it locally: `AIRFRAMES_LIVE=1 pytest -m live tests/live -v`.
 
 The same workflow also saves the repository's traffic (views, clones, referrers, popular pages, stars and container-image pulls) to `stats/traffic.json` on the `stats` branch, because GitHub keeps traffic figures for only 14 days. That needs a `GH_TRAFFIC_TOKEN` Actions secret (a fine-grained token with *Administration: Read-only* on the repository); without it the step is skipped.
+
+## Credits
+
+Message decoding uses Airframes' open-source [ACARS decoder](https://github.com/airframesio/acars-decoder-typescript) (`@airframes/acars-decoder`, MIT licence), bundled in the Docker image with Node.js. Running from source instead? Install it with `npm ci --prefix decoder` (needs Node.js 18+); without it, everything except decoding still works.
 
 ## Licence
 

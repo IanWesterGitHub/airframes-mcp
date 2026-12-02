@@ -165,3 +165,20 @@ async def test_tools_live_traffic_with_key():
     assert f.get("distance") is not None and f["distance"] <= 60 and f.get("position", {}).get("lat") is not None
     assert apt["found"], apt
     assert {"arrivals", "departures"} <= set(apt)
+
+
+async def test_tools_decode_real_position_report():
+    """The bundled decoder still understands a real ARINC position report from the API."""
+    from airframes_mcp import decoder
+    if not decoder.available()[0]:
+        pytest.skip("decoder not installed")
+    server = build_server(AirframesClient())
+    async with Client(server) as client:
+        found = (await client.call_tool("search_messages", {"text": "POSN", "labels": "H1", "hours": 2,
+                                                             "limit": 10})).structured_content
+        msgs = [m for m in found.get("messages", []) if str(m.get("text", "")).startswith("POSN")]
+        if not msgs:
+            pytest.skip("no POSN reports in the last 2 hours")
+        out = (await client.call_tool("decode_message", {"message_id": msgs[0]["id"]})).structured_content
+    assert out["decoded"], out
+    assert out["description"] == "Position Report"

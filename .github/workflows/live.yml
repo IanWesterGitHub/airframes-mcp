@@ -26,6 +26,10 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -e ".[dev]"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - run: npm ci --prefix decoder --no-audit --no-fund
 
       - name: Spec check (has anything we rely on been removed?)
         id: spec

@@ -9,6 +9,7 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 
 from airframes_mcp.client import AirframesClient, AirframesError
+from airframes_mcp.decoder import attach_decoded
 from airframes_mcp.shaping import clamp, parse_flight_number, pick
 from airframes_mcp.tools import READ_ONLY
 from airframes_mcp.positions import decode_position, report_time
@@ -440,7 +441,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
     @mcp.tool(annotations=READ_ONLY)
     async def flight_messages(
         flight_id: int, limit: int = 30, hours: int = 24, text: str | None = None,
-        labels: str | None = None, include_link_messages: bool = False,
+        labels: str | None = None, include_link_messages: bool = False, decode: bool = False,
     ) -> dict[str, Any]:
         """ACARS/VDL/HFDL messages Airframes received for one flight, newest first.
         Copies heard by several stations are merged, with heardBy listing the stations.
@@ -452,6 +453,9 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             text: Only messages whose text contains this (case-insensitive).
             labels: Comma-separated ACARS labels to include, e.g. "H1,5Z".
             include_link_messages: Include link-level housekeeping (_d, Q0, SQ). Default off.
+            decode: Add a "decoded" block (description and labelled fields) to each message
+                the ACARS decoder understands, e.g. position, progress and flight-plan
+                reports. Default off.
         """
         fid = _flight_id(flight_id)
         if fid is None:
@@ -464,4 +468,9 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             )
         except AirframesError as e:
             return {"found": False, "error": str(e)}
-        return {"found": True, "flight_id": int(fid), "count": len(msgs), "messages": msgs}
+        out = {"found": True, "flight_id": int(fid), "count": len(msgs), "messages": msgs}
+        if decode:
+            note = await attach_decoded(msgs)
+            if note:
+                out["decodeNote"] = note
+        return out

@@ -4,3 +4,4 @@ __pycache__/
 .pytest_cache/
 .env
 dist/
+decoder/node_modules/

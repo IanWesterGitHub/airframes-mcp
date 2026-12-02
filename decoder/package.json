@@ -1,0 +1,9 @@
+{
+  "name": "airframes-mcp-decoder",
+  "private": true,
+  "description": "Runs Airframes' open-source ACARS decoder (@airframes/acars-decoder, MIT) for airframes-mcp.",
+  "type": "module",
+  "dependencies": {
+    "@airframes/acars-decoder": "1.17.0"
+  }
+}

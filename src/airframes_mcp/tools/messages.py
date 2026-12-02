@@ -9,6 +9,7 @@ from typing import Any, Literal
 from mcp.server.mcpserver import MCPServer
 
 from airframes_mcp.client import AirframesClient, AirframesError
+from airframes_mcp.decoder import attach_decoded
 from airframes_mcp.positions import decode_position, report_time
 from airframes_mcp.shaping import (
     clamp, clean_flight_number, flight_key, norm_tail, parse_flight_number, pick,
@@ -295,6 +296,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         labels: str | None = None,
         kind: Literal["auto", "tail", "icao"] = "auto",
         include_link_messages: bool = False,
+        decode: bool = False,
     ) -> dict[str, Any]:
         """Recent ACARS/VDL/HFDL messages Airframes has received from or to an aircraft.
 
@@ -306,6 +308,9 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             labels: Comma-separated ACARS labels to include, e.g. "H1,5Z".
             kind: "tail", "icao" or "auto" (default), as for find_airframe.
             include_link_messages: Include link-level housekeeping (_d, Q0, SQ). Default off.
+            decode: Add a "decoded" block (description and labelled fields, e.g. a position
+                report's position, altitude, wind and fuel) to each message the ACARS
+                decoder understands. Default off.
 
         Copies of the same message heard by several feeder stations are merged into one
         (and a long message re-sent on another label is shown once, with labels listing both),
@@ -329,7 +334,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         except AirframesError as e:
             return {"found": False, "error": str(e)}
 
-        return {
+        out = {
             "found": True,
             "aircraft": {"tail": airframe.get("tail"), "icao": airframe.get("icao"),
                          "type": airframe.get("icaoType")},
@@ -337,6 +342,11 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             "count": len(msgs),
             "messages": msgs,
         }
+        if decode:
+            note = await attach_decoded(msgs)
+            if note:
+                out["decodeNote"] = note
+        return out
 
 
     @mcp.tool(annotations=READ_ONLY)

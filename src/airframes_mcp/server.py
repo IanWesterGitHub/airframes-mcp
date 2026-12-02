@@ -19,7 +19,9 @@ INSTRUCTIONS = (
     "Use recent_messages to see what an aircraft has been sending; messages carry a flightId "
     "that get_flight and flight_messages accept. find_flight takes a flight number. "
     "flights_in_area (around coordinates or a station) and airport_flights (an airport's "
-    "arrivals/departures by ICAO code) show what is flying now; they need an API key."
+    "arrivals/departures by ICAO code) show what is flying now; they need an API key. "
+    "decode_message turns an ACARS message into readable fields (or pass decode=true to "
+    "recent_messages / flight_messages)."
 )
 
 
