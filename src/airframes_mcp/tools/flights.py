@@ -12,7 +12,7 @@ from airframes_mcp.client import AirframesClient, AirframesError
 from airframes_mcp.shaping import clamp, parse_flight_number, pick
 from airframes_mcp.tools import READ_ONLY
 from airframes_mcp.positions import decode_position, report_time
-from airframes_mcp.routes import route_from_events, route_from_texts
+from airframes_mcp.routes import ICAO_RE, route_from_events, route_from_texts
 from airframes_mcp.tools.airframes import resolve_airframe
 from airframes_mcp.tools.messages import fetch_messages, fetch_raw_messages, link_filter
 
@@ -117,7 +117,7 @@ def with_legacy(codes: set[str]) -> set[str]:
 def callsign_variants(codes: set[str], number: int, suffix: str) -> list[str]:
     """Text forms to search for: WJA2, WS2, and ACARS-style zero-padded WS0002."""
     forms = {f"{c}{number}{suffix}" for c in codes}
-    forms |= {f"{c}{number:04d}{suffix}" for c in codes if len(c) == 2 and number < 1000}
+    forms |= {f"{c}{number:04d}{suffix}" for c in codes if len(c) == 2 and number < 1000 and len(suffix) < 2}
     return sorted(forms, key=lambda f: (-len(f), f))
 
 
@@ -129,10 +129,12 @@ def flight_matches(candidate_fields: list[Any], codes: set[str], number: int, su
     return False
 
 
-async def fill_route(api: AirframesClient, raw: dict[str, Any], out: dict[str, Any]) -> None:
+async def fill_route(api: AirframesClient, raw: dict[str, Any], out: dict[str, Any],
+                     hints: dict[str, Any] | None = None) -> None:
     """Fill departingAirport / destinationAirport when the flight record lacks them (#15):
-    first from the flight's events, then from its message text. Notes the source, and any
-    change of arrival airport seen in the events (a diversion or re-plan)."""
+    first from the flight's events, then from the live flight list (hints, #33), then from
+    its message text. Notes the source, and any change of arrival airport seen in the
+    events (a diversion or re-plan)."""
     have_dep, have_arr = bool(out.get("departingAirport")), bool(out.get("destinationAirport"))
     ev = route_from_events(raw.get("events"))
     if ev.get("arrivalChanges"):
@@ -144,6 +146,11 @@ async def fill_route(api: AirframesClient, raw: dict[str, Any], out: dict[str, A
     if not have_arr and ev.get("arrival"):
         out["destinationAirport"] = ev["arrival"]
         sources["destinationAirport"] = "flight events"
+    for key, hint in (("departingAirport", "departure"), ("destinationAirport", "arrival")):
+        value = (hints or {}).get(hint)
+        if not out.get(key) and isinstance(value, str) and ICAO_RE.match(value.strip().upper()):
+            out[key] = value.strip().upper()
+            sources[key] = "live flight list"
     if not (out.get("departingAirport") and out.get("destinationAirport")) and raw.get("id"):
         created = _when(raw.get("createdAt")) or datetime.now(timezone.utc) - timedelta(hours=12)
         af = raw.get("airframe") if isinstance(raw.get("airframe"), dict) else {}
@@ -217,7 +224,8 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
 
         Args:
             flight_number: Any common form: IATA ("WS2", "BA173"), ICAO callsign ("WJA2",
-                "BAW173A") or ACARS style ("WS0002"). Spaces are ignored.
+                "BAW173A"), ACARS style ("WS0002") or alphanumeric ATC callsigns ("U245WE",
+                "EZY45WE"). Spaces are ignored.
             messages: How many of the flight's latest messages to include (0-20, default 5).
 
         Matches current and recent flights only. With an API key it uses Airframes' live
@@ -316,7 +324,8 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
                 raw = await api.get(f"/v1/flights/{fid}")
                 if isinstance(raw, dict):
                     detail = summarise_flight(raw)
-                    await fill_route(api, raw, detail)
+                    await fill_route(api, raw, detail,
+                                     {"departure": best.get("from"), "arrival": best.get("to")})
             except AirframesError:
                 pass
         latest: list[dict[str, Any]] = []

@@ -21,7 +21,7 @@ NM_PER = {"nm": 1.0, "miles": 1.150779, "km": 1.852}
 _COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
             "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
 NEEDS_KEY = ("This needs an Airframes API key (live flight data isn't available keyless). "
-             "Set AIRFRAMES_API_KEY; feeders can generate one in their Airframes account.")
+             "Set AIRFRAMES_API_KEY; you can get one from your account on the Airframes.io website.")
 
 
 def distance_nm(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

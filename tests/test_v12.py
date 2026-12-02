@@ -158,3 +158,31 @@ async def test_find_flight_tries_northwest_prefix_for_delta(api):
     out = await call("find_flight", {"flight_number": "DL2312", "messages": 0})
     assert nw.called and out["found"] and out["flight"]["flightId"] == 4242
     assert "NW" in out.get("flight", {}).get("flight", "")
+
+
+# --- #33: alphanumeric callsigns and live route hints -------------------------------------
+
+def test_alphanumeric_callsigns_parse():
+    from airframes_mcp.shaping import flight_key, parse_flight_number
+    assert parse_flight_number("U245WE") == ("U2", 45, "WE")
+    assert parse_flight_number("EZY45WE") == ("EZY", 45, "WE")
+    assert parse_flight_number("BA 69WL") == ("BA", 69, "WL")
+    assert flight_key("U245WE") == flight_key("u2 45we")
+    assert parse_flight_number("BA173A") == ("BA", 173, "A")      # unchanged
+    assert callsign_variants({"U2", "EZY"}, 45, "WE") == ["EZY45WE", "U245WE"]   # no zero-padding
+
+
+async def test_find_flight_alphanumeric_uses_live_route(api):
+    api.get("/v1/airlines/iata/U2").respond(json=[{"iata": "U2", "icao": "EZY", "active": True}])
+    api.get("/v1/airlines/icao/EZY").respond(json={"iata": "U2", "icao": "EZY", "active": True})
+    api.get("/v1/flights/live").respond(json=[
+        {"dbId": "77", "flightIata": "U245WE", "flightRaw": "U245WE", "tail": "G-UZHL",
+         "departure": "EGGW", "arrival": "GMMX", "phase": "airborne"}])
+    api.get("/v1/flights/77").respond(json={"id": 77, "flight": "U245WE", "createdAt": "2026-12-02T10:00:00Z",
+                                            "airframe": {"id": 1, "tail": "G-UZHL"}})
+    api.get("/v1/messages").respond(json=[])
+    out = await call("find_flight", {"flight_number": "EZY45WE", "messages": 0})
+    f = out["flight"]
+    assert out["found"] and out["source"] == "live" and f["flightId"] == 77
+    assert (f["departingAirport"], f["destinationAirport"]) == ("EGGW", "GMMX")
+    assert f["routeSource"] == {"departingAirport": "live flight list", "destinationAirport": "live flight list"}

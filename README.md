@@ -51,12 +51,12 @@ Aircraft results flag `military`, and `pia`/`ladd` for aircraft in the FAA priva
 
 Everything else (aircraft lookups, messages and searches, flight details, tracks and routes, stations and alerts) works the same either way. When a feature does need a key, the tool says so clearly instead of failing.
 
-Airframes' API is pre-release and its documentation says a key is required, so keyless access could end at any time. If you feed Airframes, it's worth getting one anyway.
+Airframes' API is pre-release and its documentation says a key is required, so keyless access could end at any time. Keys are requested on the [Airframes.io](https://airframes.io) website, so it's worth getting one anyway.
 
 ## What you need
 
 - Docker, or Python 3.11+.
-- Optionally, an **Airframes API key**. If you feed Airframes, you can generate a read-only key yourself in your Airframes account (or email `api@airframes.io` with your station ID).
+- Optionally, an **Airframes API key**. Sign in at [airframes.io](https://airframes.io) and generate one from your account's API settings. A **read-only** key is all airframes-mcp needs (and all you should give it).
 
 Your key stays with you. It goes in an environment variable on your own machine and is never baked into the image.
 

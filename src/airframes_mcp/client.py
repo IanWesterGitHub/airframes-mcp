@@ -76,7 +76,7 @@ class AirframesClient:
 
     def _handle(self, resp: httpx.Response) -> Any:
         if resp.status_code == 401:
-            hint = "Check AIRFRAMES_API_KEY." if self.api_key else "Set AIRFRAMES_API_KEY (request one from api@airframes.io)."
+            hint = "Check AIRFRAMES_API_KEY." if self.api_key else "Set AIRFRAMES_API_KEY (get one from your account on the Airframes.io website)."
             raise AirframesError(f"Airframes API rejected the request (401). {hint}")
         if resp.status_code == 429:
             wait = resp.headers.get("Retry-After")

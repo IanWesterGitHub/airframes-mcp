@@ -44,7 +44,9 @@ def clamp(value: int, low: int, high: int) -> int:
 import re as _re
 
 _NON_ALNUM = _re.compile(r"[^A-Z0-9]")
-_FLIGHT = _re.compile(r"^([A-Z]{3}|[A-Z0-9]{2})(\d{1,4})([A-Z]?)$")
+# Airline code + number + optional suffix. The suffix can be two letters for
+# alphanumeric ATC callsigns such as easyJet's U245WE / EZY45WE or BA69WL (#33).
+_FLIGHT = _re.compile(r"^([A-Z]{3}|[A-Z0-9]{2})(\d{1,4})([A-Z]{0,2})$")
 
 # Callsign prefixes that ground systems and non-airline traffic use with 0000/0001
 # (e.g. ZD0000 heartbeats, GS0001, XA0001). Number 0000 is treated as a placeholder for
@@ -53,7 +55,7 @@ _PLACEHOLDER_PREFIXES = {"XA", "XX", "GS", "GR", "AG", "ZD", "ZZ"}
 
 
 def parse_flight_number(value: Any) -> tuple[str, int, str] | None:
-    """Split 'WS2', 'WJA2', 'WS0002', 'BA 173A' into (airline code, number, suffix)."""
+    """Split 'WS2', 'WJA2', 'WS0002', 'BA 173A', 'U2 45WE' into (airline code, number, suffix)."""
     s = _re.sub(r"[\s-]", "", str(value or "").upper())
     m = _FLIGHT.match(s)
     if not m:
