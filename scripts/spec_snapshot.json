@@ -253,7 +253,10 @@
       "uuid"
     ],
     "LiveFlightDto": [
+      "aircraftType",
       "airframeId",
+      "airline",
+      "airlineIcao",
       "arrival",
       "cacheId",
       "dbId",
@@ -264,6 +267,9 @@
       "flightRaw",
       "hex",
       "lastSeenAt",
+      "messagesCount",
+      "military",
+      "phase",
       "position",
       "source",
       "status",

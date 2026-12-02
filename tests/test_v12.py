@@ -54,6 +54,15 @@ def test_registration_followed_by_pair():
     assert (r["departure"], r["arrival"], r["basis"]) == ("KSEA", "EGLL", "registration")
 
 
+def test_airbus_maintenance_report_and_header():
+    cfdiu = _m("A320,110335,1,1,TB000000/REP019,01,01,4/CCN373NW,DEC02,111327,KDCA,KDTW,2869/C0TCF050")
+    r = route_from_texts([cfdiu], ["NW2869"], ["N373NW"])
+    assert (r["departure"], r["arrival"], r["basis"]) == ("KDCA", "KDTW", "maintenance report")
+    r = route_from_texts([_m("021130 KDCA KDTW7\r\n/FN 2869\r\nD")])
+    assert (r["departure"], r["arrival"], r["basis"]) == ("KDCA", "KDTW", "message header")
+    assert route_from_texts([_m("TEXT 021130 KDCA KDTW")]) == {}   # header only at the start
+
+
 def test_newest_wins_after_replan():
     rows = [_m(":DA:EGLL:AA:KJFK:F:..", "2026-12-02T08:00:00Z"),
             _m(":DA:EGLL:AA:CYQX:F:..", "2026-12-02T11:00:00Z")]

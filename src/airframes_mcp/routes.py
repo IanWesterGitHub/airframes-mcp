@@ -11,6 +11,8 @@ Two sources, in order of trust:
    - ARINC 702 flight plans: ":DA:EGLL:AA:KJFK"
    - the flight number followed by an origin/destination pair: "DL1555KORFKDTW"
    - the registration followed by a pair: "G-ZBLJ KSEAEGLL"
+   - Airbus maintenance reports: "CCN373NW,DEC02,111327,KDCA,KDTW,2869"
+   - free-text headers: "021130 KDCA KDTW" (day/time, then the pair, at the start)
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from typing import Any, Iterable
 _ICAO = r"[A-HK-PR-WYZ][A-Z]{3}"
 ICAO_RE = re.compile(rf"^{_ICAO}$")
 _FPN = re.compile(rf":DA:({_ICAO}):AA:({_ICAO})")
+_HEADER = re.compile(rf"^\s*\d{{6}} ({_ICAO}) ({_ICAO})")
 
 _DEP_KEYS = ("departure_airport", "departure", "origin")
 _ARR_KEYS = ("arrival_airport", "arrival", "destination")
@@ -73,6 +76,7 @@ def _variants(flight_numbers: Iterable[Any]) -> list[str]:
     for f in flight_numbers:
         if isinstance(f, str) and len(f.strip()) >= 3:
             out.add(f.strip().upper())
+            out.add(f.strip().upper().replace("-", ""))   # tails are often written without it
     return sorted(out, key=len, reverse=True)
 
 
@@ -84,7 +88,11 @@ def route_from_texts(rows: Iterable[dict[str, Any]], flight_numbers: Iterable[An
     for fn in _variants(flight_numbers):
         patterns.append(("flight number", re.compile(rf"(?<![A-Z]){re.escape(fn)} ?({_ICAO}) ?({_ICAO})")))
     for tail in _variants(tails):
-        patterns.append(("registration", re.compile(rf"(?<![A-Z]){re.escape(tail)}\s+({_ICAO})({_ICAO})")))
+        t = re.escape(tail)
+        patterns.append(("registration", re.compile(rf"(?<![A-Z]){t}\s+({_ICAO})({_ICAO})")))
+        patterns.append(("maintenance report",
+                         re.compile(rf"{t},[A-Z]{{3}}\d{{2}},\d{{6}},({_ICAO}),({_ICAO})")))
+    patterns.append(("message header", _HEADER))
     found: list[tuple[str, str, str, str]] = []   # (timestamp, dep, arr, basis)
     for m in rows:
         text = m.get("text")

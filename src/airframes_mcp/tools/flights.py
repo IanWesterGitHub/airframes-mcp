@@ -243,15 +243,17 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             tried.append({"source": "live", "ok": True, "matches": len(hits)})
             for f in hits:
                 pos = f.get("position") or {}
-                candidates.append({
+                candidates.append({k: v for k, v in {
                     "flightId": int(f["dbId"]) if str(f.get("dbId") or "").isdigit() else None,
                     "callsign": f.get("flightIcao") or f.get("flightRaw"), "flightIata": f.get("flightIata"),
                     "tail": f.get("tail"), "icao": f.get("hex"), "from": f.get("departure"),
                     "to": f.get("arrival"), "status": f.get("status"), "lastSource": f.get("source"),
-                    "lastSeen": f.get("lastSeenAt"),
+                    "lastSeen": f.get("lastSeenAt"), "type": f.get("aircraftType"),
+                    "airline": f.get("airline") or f.get("airlineIcao"), "phase": f.get("phase"),
+                    "military": f.get("military"), "messagesCount": f.get("messagesCount"),
                     "position": {k: pos.get(k) for k in ("lat", "lon", "alt", "speed", "track")
                                  if pos.get(k) is not None} or None,
-                })
+                }.items() if v is not None})
         except AirframesError as e:
             tried.append({"source": "live", "ok": False, "error": str(e)})
 
