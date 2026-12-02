@@ -4,7 +4,7 @@ services:
     container_name: airframes-mcp
     restart: unless-stopped
     environment:
-      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY}
+      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY:-}   # optional
       MCP_TRANSPORT: http
     ports:
       - "8765:8000"

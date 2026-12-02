@@ -36,12 +36,25 @@ Message tools merge copies of the same message heard by several stations (`heard
 
 Aircraft results flag `military`, and `pia`/`ladd` for aircraft in the FAA privacy programmes. `station_aircraft` and `station_summary` can filter on them.
 
-Some endpoints may need an API key. Without one, those tools say so clearly instead of failing.
+## Do I need an Airframes API key?
+
+**No. airframes-mcp works without one**, and all 13 tools run keyless. A key makes a few things better:
+
+| Without a key | With a key |
+|---|---|
+| `find_flight` searches Airframes' newest flights (only about the last 10 minutes' worth) and the last 12 hours of messages for the callsign. It finds most airline flights, but can miss one whose messages never mention its flight number | `find_flight` also uses Airframes' live and active flight lists, so it finds any flight currently being tracked, and its matches include aircraft type, phase, military flag and message count |
+| `station_status` reports messages heard in the last hour (the API's 24-hour count endpoint currently fails) | May include the 24-hour count, still to be confirmed |
+| Planned tools for **flights in an area or at an airport** and **full ACARS decoding** won't work | Those tools will need a key when they arrive |
+| Anonymous use may be rate-limited more tightly (the server retries once on HTTP 429) | Requests count against your own key's allowance |
+
+Everything else (aircraft lookups, messages and searches, flight details, tracks and routes, stations and alerts) works the same either way. When a feature does need a key, the tool says so clearly instead of failing.
+
+Airframes' API is pre-release and its documentation says a key is required, so keyless access could end at any time. If you feed Airframes, it's worth getting one anyway.
 
 ## What you need
 
-- An **Airframes API key**. If you feed Airframes, you can usually get one free. Email `api@airframes.io` with your station ID; the station must have been feeding for at least 7 days.
 - Docker, or Python 3.11+.
+- Optionally, an **Airframes API key**. If you feed Airframes, you can usually get one free: email `api@airframes.io` with your station ID. The station must have been feeding for at least 7 days.
 
 Your key stays with you. It goes in an environment variable on your own machine and is never baked into the image.
 
@@ -60,15 +73,15 @@ services:
     container_name: airframes-mcp
     restart: unless-stopped
     environment:
-      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY}
+      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY:-}   # optional
       MCP_TRANSPORT: http
     ports:
       - "8765:8000"
 ```
 
-Put your key in the stack's environment (`.env`) as `AIRFRAMES_API_KEY=...`. The MCP endpoint is then at `http://<your-host>:8765/mcp`.
+If you have a key, put it in the stack's environment (`.env`) as `AIRFRAMES_API_KEY=...`; otherwise leave it out. The MCP endpoint is then at `http://<your-host>:8765/mcp`.
 
-The server has **no authentication of its own**. Keep it on your LAN or behind Tailscale/a VPN, and don't expose it to the internet. If you want Host-header checking, set `MCP_ALLOWED_HOSTS` (for example `nas.local:*,192.168.1.10:*`).
+Unless you set `MCP_AUTH_TOKEN` (below), the server has **no authentication**. Keep it on your LAN or behind Tailscale/a VPN, and don't expose it to the internet. If you want Host-header checking, set `MCP_ALLOWED_HOSTS` (for example `nas.local:*,192.168.1.10:*`).
 
 ### Exposing it to the internet (optional)
 
@@ -76,7 +89,7 @@ To use the tools from Claude on the web or your phone without a computer at home
 
 ```yaml
     environment:
-      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY}
+      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY:-}   # optional
       MCP_TRANSPORT: http
       MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN}
 ```
@@ -99,7 +112,7 @@ AIRFRAMES_API_KEY=af_... MCP_TRANSPORT=http airframes-mcp  # HTTP on :8000/mcp
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `AIRFRAMES_API_KEY` | – | Your Airframes API key |
+| `AIRFRAMES_API_KEY` | – | Your Airframes API key (optional, see [Do I need an Airframes API key?](#do-i-need-an-airframes-api-key)) |
 | `AIRFRAMES_API_URL` | `https://api.airframes.io` | API base URL |
 | `MCP_TRANSPORT` | `stdio` | `stdio` or `http` |
 | `MCP_HOST` / `MCP_PORT` | `0.0.0.0` / `8000` | HTTP bind address |

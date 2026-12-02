@@ -47,7 +47,7 @@ services:
     environment:
       MCP_TRANSPORT: http
       MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN}
-      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY}
+      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY:-}   # optional
     networks:
       - my-tunnel-network
 
@@ -76,7 +76,7 @@ services:
     environment:
       MCP_TRANSPORT: http
       MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN}
-      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY}
+      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY:-}   # optional
 
   cloudflared:
     image: cloudflare/cloudflared:latest
