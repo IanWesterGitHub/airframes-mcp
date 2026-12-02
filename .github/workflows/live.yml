@@ -1,6 +1,7 @@
 name: Daily live API check
 
-# Guards against Airframes API changes breaking airframes-mcp.
+# Guards against Airframes API changes breaking airframes-mcp, and saves the repo's
+# traffic figures (GitHub keeps them for only 14 days).
 # Runs once a day (05:23 UTC) and on demand (Actions tab -> "Run workflow").
 on:
   schedule:
@@ -86,3 +87,41 @@ jobs:
             gh issue create --title "$TITLE" --label api-change --body-file body.md
           fi
           exit 1
+
+  traffic:
+    # Saves views, clones, referrers, popular pages and image pulls to stats/traffic.json
+    # on the `stats` branch. Needs the GH_TRAFFIC_TOKEN secret (fine-grained token,
+    # Administration: Read-only on this repo); skipped quietly without it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install httpx
+      - name: Check out (or start) the stats branch
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}" stats >/dev/null; then
+            git clone --depth 1 --branch stats "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" stats
+          else
+            mkdir stats && cd stats && git init -q -b stats \
+              && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          fi
+      - name: Snapshot traffic
+        env:
+          GH_TRAFFIC_TOKEN: ${{ secrets.GH_TRAFFIC_TOKEN }}
+        run: |
+          if [ -z "$GH_TRAFFIC_TOKEN" ]; then echo "GH_TRAFFIC_TOKEN not set; skipping."; exit 0; fi
+          python main/scripts/traffic_snapshot.py stats/traffic.json
+          cd stats
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add traffic.json
+          git diff --cached --quiet && { echo "No change"; exit 0; }
+          git commit -q -m "Traffic snapshot $(date -u +%Y-%m-%d)"
+          git push -q origin stats

@@ -153,6 +153,8 @@ Every day at 05:23 UTC, a scheduled GitHub Actions job (`.github/workflows/live.
 
 If either fails, the job opens an `api-change` issue, or comments on the existing one, and closes it automatically once checks pass again. The job uses `AIRFRAMES_API_KEY` from the repository's Actions secrets if set, and runs keyless otherwise. To run it locally: `AIRFRAMES_LIVE=1 pytest -m live tests/live -v`.
 
+The same workflow also saves the repository's traffic (views, clones, referrers, popular pages, stars and container-image pulls) to `stats/traffic.json` on the `stats` branch, because GitHub keeps traffic figures for only 14 days. That needs a `GH_TRAFFIC_TOKEN` Actions secret (a fine-grained token with *Administration: Read-only* on the repository); without it the step is skipped.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
