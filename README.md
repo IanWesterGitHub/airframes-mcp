@@ -13,10 +13,10 @@ An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airfram
 | Tool | What it does |
 |------|--------------|
 | `find_airframe` | Looks up an aircraft by registration (`G-EUUA`) or ICAO hex address (`400A0B`). Returns its type, operator, airline, military/PIA/LADD flags and message count. |
-| `find_flight` | Finds a flight by flight number in any form (`WS2`, `WJA2`, `WS0002`). Returns the aircraft, route, status, latest position and latest messages in one step. |
+| `find_flight` | Finds a flight by flight number in any form (`WS2`, `WJA2`, `WS0002`), including old ACARS prefixes such as `NW` for Delta. Returns the aircraft, route, status, latest position and latest messages in one step. |
 | `recent_messages` | Shows an aircraft's recent ACARS/VDL/HFDL messages, with optional text and label filters. Copies heard by several stations are merged, and `heardBy` lists those stations. Each message includes a `flightId`. |
 | `flight_track` | Builds a flight's or aircraft's track from the position reports in its messages (ARINC `POS`, `POSA1`, KLM-style `POS`, label 16, `FST01`, CPDLC/ADS-C logons, labels 83 and 1L): time, position, altitude, waypoints, oldest first. |
-| `get_flight` | Shows one flight: callsign, aircraft, airline, route, times, gates, phase, last position and recent events. |
+| `get_flight` | Shows one flight: callsign, aircraft, airline, route, times, gates, phase, last position and recent events. Missing origin/destination is filled from the flight's events or message text (with `routeSource`), and `arrivalChanges` flags a diversion or re-plan. |
 | `flight_messages` | Lists all messages for one flight, newest first. |
 | `station_status` | Shows a feeder station's status: details, equipment, published position (and whether it's owner-set, GeoIP or privacy-fuzzed), last report, lifetime and last-hour message counts, per-feed live status (feed-gateway stations) and coverage extent. |
 | `nearby_stations` | Lists feeder stations within a radius of a station or a point, nearest first, flagging how reliable each position is. |

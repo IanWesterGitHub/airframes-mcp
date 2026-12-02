@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
@@ -12,6 +12,7 @@ from airframes_mcp.client import AirframesClient, AirframesError
 from airframes_mcp.shaping import clamp, parse_flight_number, pick
 from airframes_mcp.tools import READ_ONLY
 from airframes_mcp.positions import decode_position, report_time
+from airframes_mcp.routes import route_from_events, route_from_texts
 from airframes_mcp.tools.airframes import resolve_airframe
 from airframes_mcp.tools.messages import fetch_messages, fetch_raw_messages, link_filter
 
@@ -101,12 +102,74 @@ async def airline_codes(api: AirframesClient, code: str) -> set[str]:
     return codes
 
 
+# ACARS flight numbers that still use a merged airline's old prefix (#32): Delta flights
+# often appear as NW (Northwest). Searching DL2312 also tries NW2312, and vice versa.
+LEGACY_PREFIXES: dict[str, set[str]] = {"DL": {"NW"}, "DAL": {"NWA"}, "NW": {"DL"}, "NWA": {"DAL"}}
+
+
+def with_legacy(codes: set[str]) -> set[str]:
+    out = set(codes)
+    for c in codes:
+        out |= LEGACY_PREFIXES.get(c, set())
+    return out
+
+
+def callsign_variants(codes: set[str], number: int, suffix: str) -> list[str]:
+    """Text forms to search for: WJA2, WS2, and ACARS-style zero-padded WS0002."""
+    forms = {f"{c}{number}{suffix}" for c in codes}
+    forms |= {f"{c}{number:04d}{suffix}" for c in codes if len(c) == 2 and number < 1000}
+    return sorted(forms, key=lambda f: (-len(f), f))
+
+
 def flight_matches(candidate_fields: list[Any], codes: set[str], number: int, suffix: str) -> bool:
     for f in candidate_fields:
         p = _norm(f)
         if p and p[0] in codes and p[1] == number and (not suffix or p[2] == suffix):
             return True
     return False
+
+
+async def fill_route(api: AirframesClient, raw: dict[str, Any], out: dict[str, Any]) -> None:
+    """Fill departingAirport / destinationAirport when the flight record lacks them (#15):
+    first from the flight's events, then from its message text. Notes the source, and any
+    change of arrival airport seen in the events (a diversion or re-plan)."""
+    have_dep, have_arr = bool(out.get("departingAirport")), bool(out.get("destinationAirport"))
+    ev = route_from_events(raw.get("events"))
+    if ev.get("arrivalChanges"):
+        out["arrivalChanges"] = ev["arrivalChanges"]
+    sources: dict[str, str] = {}
+    if not have_dep and ev.get("departure"):
+        out["departingAirport"] = ev["departure"]
+        sources["departingAirport"] = "flight events"
+    if not have_arr and ev.get("arrival"):
+        out["destinationAirport"] = ev["arrival"]
+        sources["destinationAirport"] = "flight events"
+    if not (out.get("departingAirport") and out.get("destinationAirport")) and raw.get("id"):
+        created = _when(raw.get("createdAt")) or datetime.now(timezone.utc) - timedelta(hours=12)
+        af = raw.get("airframe") if isinstance(raw.get("airframe"), dict) else {}
+        rows: list[dict[str, Any]] = []
+        try:
+            got, _ = await fetch_raw_messages(api, {"flight_id": raw["id"]},
+                                              since=created - timedelta(hours=1), max_pages=3)
+            rows += got
+            if af.get("id"):   # flight-plan uplinks are often not linked to the flight
+                got, _ = await fetch_raw_messages(api, {"airframe_ids": af["id"], "text": ":AA:"},
+                                                  since=created - timedelta(hours=2), max_pages=1)
+                rows += got
+        except AirframesError:
+            pass
+        numbers = [raw.get("flight"), raw.get("flightIata"), raw.get("flightIcao"),
+                   *{m.get("flightNumber") for m in rows if m.get("flightNumber")}]
+        txt = route_from_texts(rows, numbers, [af.get("tail")])
+        basis = f"message text ({txt.get('basis')}, {txt.get('seen')} message(s))"
+        if not out.get("departingAirport") and txt.get("departure"):
+            out["departingAirport"] = txt["departure"]
+            sources["departingAirport"] = basis
+        if not out.get("destinationAirport") and txt.get("arrival"):
+            out["destinationAirport"] = txt["arrival"]
+            sources["destinationAirport"] = basis
+    if sources:
+        out["routeSource"] = sources
 
 
 MAX_TRACK_POINTS = 150
@@ -159,7 +222,8 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
 
         Matches current and recent flights only. With an API key it uses Airframes' live
         flight list; without one it searches the last 12 hours of messages for the
-        callsign, which finds most airline flights but not all. For older flights, use
+        callsign (including ACARS forms such as WS0002, and old prefixes such as NW for
+        Delta), which finds most airline flights but not all. For older flights, use
         the aircraft's registration with recent_messages.
         """
         parsed = parse_flight_number(flight_number)
@@ -167,7 +231,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             return {"found": False, "error": f"'{flight_number}' doesn't look like a flight number "
                                              "(expected e.g. WS2, WJA2 or WS0002)"}
         code, number, suffix = parsed
-        codes = await airline_codes(api, code)
+        codes = with_legacy(await airline_codes(api, code))
         tried: list[dict[str, Any]] = []
         candidates: list[dict[str, Any]] = []
 
@@ -211,7 +275,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         #    Search recent messages for it, then confirm on the structured flight number.
         if not candidates:
             seen_ids: set[int] = set()
-            for callsign in sorted({f"{c}{number}{suffix}" for c in codes}, key=len, reverse=True):
+            for callsign in callsign_variants(codes, number, suffix):
                 try:
                     rows, _ = await fetch_raw_messages(api, {"text": callsign}, hours=12, max_pages=2)
                 except AirframesError as e:
@@ -250,6 +314,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
                 raw = await api.get(f"/v1/flights/{fid}")
                 if isinstance(raw, dict):
                     detail = summarise_flight(raw)
+                    await fill_route(api, raw, detail)
             except AirframesError:
                 pass
         latest: list[dict[str, Any]] = []
@@ -336,6 +401,11 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         """Details of one flight on Airframes.io: callsign, aircraft, airline, route,
         scheduled/estimated/actual times, gates, phase, last known position and recent events.
 
+        When the flight record has no origin or destination, they are filled from the
+        flight's events or message text, and routeSource says where each came from (message
+        text is a best guess). arrivalChanges lists any change of destination seen during
+        the flight, e.g. a diversion.
+
         positionAt / groundSpeedAt say when the position and speed were reported, with
         their age in minutes; "...Stale": true means older than 15 minutes (common over
         oceans), so don't base arrival estimates on them.
@@ -352,7 +422,9 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             return {"found": False, "error": str(e)}
         if not isinstance(raw, dict):
             return {"found": False, "flight_id": int(fid)}
-        return {"found": True, "flight": summarise_flight(raw)}
+        out = summarise_flight(raw)
+        await fill_route(api, raw, out)
+        return {"found": True, "flight": out}
 
     @mcp.tool(annotations=READ_ONLY)
     async def flight_messages(

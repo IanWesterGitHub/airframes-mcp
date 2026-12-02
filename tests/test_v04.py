@@ -80,7 +80,8 @@ async def test_find_flight_not_found_reports_sources(api):
     out = await call("find_flight", {"flight_number": "WS999"})
     assert out["found"] is False and out["airlineCodes"] == ["WJA", "WS"]
     assert [t["source"] for t in out["sourcesTried"]] == ["live", "active", "recent",
-                                                          "messages:WJA999", "messages:WS999"]
+                                                          "messages:WJA999", "messages:WS0999",
+                                                          "messages:WS999"]
 
 
 async def test_find_flight_keyless_message_text_fallback(api):
@@ -96,6 +97,7 @@ async def test_find_flight_keyless_message_text_fallback(api):
     search = api.get("/v1/messages", params={"text": "WJA2"}).respond(json=[near_miss, hit])
     api.get("/v1/messages", params={"flight_id": "5559554057"}).respond(json=[hit])
     api.get("/v1/flights/5559554057").respond(json={"id": 5559554057, "flight": "WS2", "phase": "airborne"})
+    api.get("/v1/messages").respond(json=[])
     out = await call("find_flight", {"flight_number": "WS2", "messages": 2})
     assert search.called
     assert out["found"] and out["source"] == "messages"

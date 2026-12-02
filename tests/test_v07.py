@@ -95,6 +95,7 @@ async def test_21_position_and_speed_age(api):
         "positions": [{"latitude": 49, "longitude": -25, "createdAt": iso(now - timedelta(minutes=40))},
                       {"latitude": 50.05, "longitude": -29.48, "createdAt": iso(now - timedelta(minutes=3))}],
     })
+    api.get("/v1/messages").respond(json=[])
     f = (await call("get_flight", {"flight_id": 1}))["flight"]
     assert f["positionAgeMinutes"] == 3 and "positionStale" not in f and f["positionsRecorded"] == 2
     assert f["groundSpeedAgeMinutes"] == 105 and f["groundSpeedStale"] is True
@@ -103,5 +104,6 @@ async def test_21_position_and_speed_age(api):
 
 async def test_21_position_without_time_gets_a_note(api):
     api.get("/v1/flights/2").respond(json={"id": 2, "latitude": "51.4", "longitude": "-0.4"})
+    api.get("/v1/messages").respond(json=[])
     f = (await call("get_flight", {"flight_id": 2}))["flight"]
     assert "no time" in f["positionNote"]
