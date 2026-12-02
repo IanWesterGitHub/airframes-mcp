@@ -1,0 +1,155 @@
+{
+ "views_daily": {
+  "2026-11-18": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-19": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-20": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-21": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-22": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-23": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-24": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-25": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-26": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-27": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-28": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-29": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-30": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-12-01": {
+   "count": 3,
+   "uniques": 1
+  }
+ },
+ "clones_daily": {
+  "2026-11-18": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-19": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-20": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-21": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-22": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-23": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-24": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-25": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-26": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-27": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-28": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-29": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-11-30": {
+   "count": 0,
+   "uniques": 0
+  },
+  "2026-12-01": {
+   "count": 77,
+   "uniques": 2
+  }
+ },
+ "last_14_days": {
+  "views": 3,
+  "view_uniques": 1,
+  "clones": 77,
+  "clone_uniques": 2,
+  "referrers": [],
+  "pages": [
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/remote-access-cloudflare-tunnel.md",
+    "title": "/blob/main/docs/remote-access-cloudflare-tunnel.md",
+    "count": 1,
+    "uniques": 1
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/issues",
+    "title": "/issues",
+    "count": 1,
+    "uniques": 1
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/issues/19",
+    "title": "/issues/19",
+    "count": 1,
+    "uniques": 1
+   }
+  ]
+ },
+ "daily_snapshot": {
+  "2026-12-02": {
+   "image_downloads_total": 60,
+   "stars": 0,
+   "forks": 0,
+   "watchers": 0
+  }
+ },
+ "updated_at": "2026-12-02T14:51:13Z",
+ "notes": "views_daily/clones_daily are per UTC day from GitHub (kept here beyond GitHub's 14 days); last_14_days referrers/pages are GitHub's rolling 14-day totals; image_downloads_total is the package page's all-time count and includes the maintainer's own pulls."
+}
