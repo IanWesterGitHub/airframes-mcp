@@ -142,9 +142,14 @@ Tools are grouped by topic in `src/airframes_mcp/tools/` (`airframes.py`, `messa
 
 ## Roadmap
 
-- More position formats
+The roadmap lives in GitHub Issues: **[open issues labelled `roadmap`](https://github.com/IanWesterGitHub/airframes-mcp/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap)**. Currently planned:
 
-Ideas and pull requests are welcome. If you spot an issue, please raise an Issue here on GitHub.
+- [#34](https://github.com/IanWesterGitHub/airframes-mcp/issues/34) Watchlist: tell me when an aircraft appears
+- [#35](https://github.com/IanWesterGitHub/airframes-mcp/issues/35) Daily station digest: what did my station hear?
+- [#36](https://github.com/IanWesterGitHub/airframes-mcp/issues/36) Aircraft flight history
+- [#37](https://github.com/IanWesterGitHub/airframes-mcp/issues/37) More position report formats
+
+Ideas, bug reports and pull requests are welcome: please [open an issue](https://github.com/IanWesterGitHub/airframes-mcp/issues/new). A 👍 on an existing roadmap issue helps decide what comes next. Requests that are already on the roadmap are closed as duplicates of the roadmap issue, so follow that one for progress.
 
 ## Live API checks
 
