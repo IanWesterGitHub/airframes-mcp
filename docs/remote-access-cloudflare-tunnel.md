@@ -16,7 +16,7 @@ No ports are opened on your router: `cloudflared` connects outwards to Cloudflar
 
 ## What you need
 
-- A domain on Cloudflare (the free plan is fine).
+- Your own custom domain on Cloudflare (the free plan is fine).
 - A Docker host that's always on (a Raspberry Pi 4/5 or a NAS; images are built for amd64 and arm64).
 - Optional but recommended: your Airframes API key. Everything here also works without one.
 
