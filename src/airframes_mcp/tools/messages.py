@@ -50,6 +50,9 @@ def summarise_message(raw: dict[str, Any]) -> dict[str, Any]:
 
 
 DUP_WINDOW_S = 120      # copies of a message with text
+LABEL_WINDOW_S = 60     # same content re-sent on another label (e.g. RA uplink + H1 copy)
+BODY_MIN = 80           # only long texts are compared across labels
+BODY_SIG = 100          # characters of the normalised body end used as the signature
 ACK_WINDOW_S = 3        # copies of a text-less message (acknowledgements)
 PAGE_SIZE = 100         # API maximum per request
 MAX_PAGES = 5           # per tool call; keeps keyless use well inside rate limits
@@ -81,33 +84,106 @@ def _merge_key(m: dict[str, Any]) -> tuple[tuple, int]:
     return ("ack", who, m.get("label"), m.get("frequency"), m.get("linkDirection")), ACK_WINDOW_S
 
 
+_MARKERS = re.compile(r"\s-\s?#[A-Z]\d")   # " - #T1" between blocks of a long uplink
+_SPACE = re.compile(r"\s+")
+
+
+def _body_key(m: dict[str, Any]) -> tuple | None:
+    """Signature of a long message's content, ignoring its header line, multi-block
+    markers (- #T1) and spacing, so a copy sent on another label still matches (#28)."""
+    text = m.get("text")
+    who = m.get("tail") or m.get("flightId")
+    if not who or not isinstance(text, str):
+        return None
+    lines = text.strip().split("\n", 1)
+    if len(lines) < 2:
+        return None
+    body = _SPACE.sub("", _MARKERS.sub("", lines[1].upper()))
+    if len(body) < BODY_MIN:
+        return None
+    return ("body", who, body[-BODY_SIG:])
+
+
 def dedupe(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Merge copies of the same message heard by several stations.
 
     Messages with text merge when label and text match (ignoring #XXX block prefixes)
     within DUP_WINDOW_S. Text-less messages merge on aircraft, label, frequency and
-    direction within ACK_WINDOW_S. The merged entry lists every station in heardBy.
+    direction within ACK_WINDOW_S. A long message re-sent on a different label for the
+    same aircraft within LABEL_WINDOW_S (same body, different header) is merged too, and
+    the entry lists both in labels. The merged entry lists every station in heardBy.
     """
     out: list[dict[str, Any]] = []
     seen: dict[tuple, dict[str, Any]] = {}
+    bodies: dict[tuple, dict[str, Any]] = {}
+
+    def close(prev: dict[str, Any] | None, t: datetime | None, window: int) -> bool:
+        return bool(prev is not None and t and prev["_t"] and abs((prev["_t"] - t).total_seconds()) <= window)
+
     for m in messages:
         key, window = _merge_key(m)
+        bkey = _body_key(m)
         t = _ts(m.get("timestamp"))
         prev = seen.get(key)
-        if prev is not None and t and prev["_t"] and abs((prev["_t"] - t).total_seconds()) <= window:
+        if not close(prev, t, window) and bkey:
+            other = bodies.get(bkey)
+            if close(other, t, LABEL_WINDOW_S) and other.get("label") != m.get("label"):
+                prev = other
+                labels = other.setdefault("labels", [other.get("label")])
+                if m.get("label") not in labels:
+                    labels.append(m.get("label"))
+        if close(prev, t, LABEL_WINDOW_S if "labels" in (prev or {}) else window):
             st = (m.get("station") or {}).get("ident")
             if st and st not in prev["heardBy"]:
                 prev["heardBy"].append(st)
+            if not prev.get("flightNumber") and m.get("flightNumber"):
+                prev["flightNumber"] = m["flightNumber"]
             continue
         entry = dict(m)
         station = entry.pop("station", None) or {}
         entry["heardBy"] = [station["ident"]] if station.get("ident") else []
         entry["_t"] = t
         seen[key] = entry
+        if bkey:
+            bodies[bkey] = entry
         out.append(entry)
+    fill_flight_numbers(out)
     for e in out:
         e.pop("_t", None)
     return out
+
+
+# Flight numbers written in the text (#27): "/FI AA0103" (AGM free text) and United's
+# dangerous-goods summaries "UA1158/01 KLAX PHNL" (number/day, origin, destination).
+_FN_TEXT = (
+    re.compile(r"/FI\s?([A-Z0-9]{2}\d{1,4}[A-Z]?)\b"),
+    re.compile(r"^\s*([A-Z0-9]{2}\d{1,4}[A-Z]?)/\d{2}\s+[A-Z]{4}\s+[A-Z]{4}\b", re.M),
+)
+
+
+def fill_flight_numbers(msgs: list[dict[str, Any]]) -> None:
+    """Give messages without a flightNumber one, where it can be known (#27): first from
+    other messages of the same flight (flightId) in the same results, then from a flight
+    number written in the text. Sets flightNumberFrom to "same flight" or "text"."""
+    by_flight: dict[Any, str] = {}
+    for m in msgs:
+        fn = m.get("flightNumber")
+        if fn and m.get("flightId") and real_flight_number(fn):
+            by_flight.setdefault(m["flightId"], fn)
+    for m in msgs:
+        if m.get("flightNumber"):
+            continue
+        fn = by_flight.get(m.get("flightId"))
+        if fn:
+            m["flightNumber"], m["flightNumberFrom"] = fn, "same flight"
+            continue
+        text = m.get("text")
+        if isinstance(text, str):
+            for pat in _FN_TEXT:
+                hit = pat.search(text.upper())
+                if hit and clean_flight_number(hit.group(1)):
+                    m["flightNumber"], m["flightNumberFrom"] = clean_flight_number(hit.group(1)), "text"
+                    break
 
 
 class WindowError(ValueError):
@@ -231,7 +307,8 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             kind: "tail", "icao" or "auto" (default), as for find_airframe.
             include_link_messages: Include link-level housekeeping (_d, Q0, SQ). Default off.
 
-        Copies of the same message heard by several feeder stations are merged into one,
+        Copies of the same message heard by several feeder stations are merged into one
+        (and a long message re-sent on another label is shown once, with labels listing both),
         with heardBy listing the stations. Each message includes a flightId when Airframes
         linked it to a flight; pass that to get_flight or flight_messages for more detail.
         """
@@ -302,7 +379,9 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             exclude_text: Comma-separated phrases; messages containing any are dropped,
                 e.g. "MEDICAL USE,TEST MSG".
 
-        Copies heard by several stations are merged (heardBy lists them).
+        Copies heard by several stations are merged (heardBy lists them), and a long
+        message re-sent on another label is shown once with both in labels. A missing
+        flightNumber is filled from the same flight or the text (flightNumberFrom says which).
         """
         if not (text and text.strip()) and not (labels and labels.strip()):
             return {"found": False, "error": "Give a text to search for, labels, or both."}
