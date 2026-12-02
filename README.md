@@ -84,7 +84,7 @@ services:
 
 If you have a key, put it in the stack's environment (`.env`) as `AIRFRAMES_API_KEY=...`; otherwise leave it out. The MCP endpoint is then at `http://<your-host>:8765/mcp`.
 
-Unless you set `MCP_AUTH_TOKEN` (below), the server has **no authentication**. Keep it on your LAN or behind Tailscale/a VPN, and don't expose it to the internet. If you want Host-header checking, set `MCP_ALLOWED_HOSTS` (for example `nas.local:*,192.168.1.10:*`).
+Unless you set `MCP_AUTH_TOKEN` (below), the server has **no authentication**. Keep it on your LAN or behind Tailscale/a VPN, and don't expose it to the internet. For extra protection on a LAN, set `MCP_ALLOWED_HOSTS` to the names and addresses you connect with (for example `nas.local:*,192.168.1.10:*`). The server then only answers requests addressed to those names. This "Host-header checking" stops a malicious web page from using your own browser to reach the server through a different domain name (a trick called DNS rebinding). It's off unless you set it; with `MCP_AUTH_TOKEN` set as well, it's an extra layer rather than essential.
 
 ### Exposing it to the internet (optional)
 
@@ -120,7 +120,7 @@ AIRFRAMES_API_KEY=af_... MCP_TRANSPORT=http airframes-mcp  # HTTP on :8000/mcp
 | `MCP_TRANSPORT` | `stdio` | `stdio` or `http` |
 | `MCP_HOST` / `MCP_PORT` | `0.0.0.0` / `8000` | HTTP bind address |
 | `MCP_AUTH_TOKEN` | – | If set, HTTP requests must send the token as `X-API-Key`, `X-Auth-Token`, `Authorization: Bearer` or `?token=` on the URL (for internet-exposed instances) |
-| `MCP_ALLOWED_HOSTS` | – | Comma-separated Host headers to allow (turns on DNS-rebinding protection) |
+| `MCP_ALLOWED_HOSTS` | – | Comma-separated names/addresses clients use to reach the server, e.g. `nas.local:*`. When set, requests addressed to any other name are refused (protection against DNS rebinding) |
 
 ## Updating
 
