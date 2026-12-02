@@ -16,6 +16,8 @@ An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airfram
 | `find_flight` | Finds a flight by flight number in any form (`WS2`, `WJA2`, `WS0002`), including old ACARS prefixes such as `NW` for Delta. Returns the aircraft, route, status, latest position and latest messages in one step. |
 | `recent_messages` | Shows an aircraft's recent ACARS/VDL/HFDL messages, with optional text and label filters. Copies heard by several stations are merged, and `heardBy` lists those stations; a long message re-sent on another label appears once, with `labels` listing both. Each message includes a `flightId`, and a missing flight number is filled from the same flight or the text (`flightNumberFrom`). |
 | `flight_track` | Builds a flight's or aircraft's track from the position reports in its messages (ARINC `POS`, `POSA1`, KLM-style `POS`, label 16, `FST01`, CPDLC/ADS-C logons, labels 83 and 1L): time, position, altitude, waypoints, oldest first. |
+| `flights_in_area` | Lists flights Airframes is tracking right now around a point or a feeder station, nearest first: flight, tail, type, airline, route, phase, distance and bearing, altitude, speed and position age. Needs an API key. |
+| `airport_flights` | Shows an airport's current arrivals and departures (ICAO code, e.g. `EGCC`), with times, gates, phase and latest position. Needs an API key. |
 | `get_flight` | Shows one flight: callsign, aircraft, airline, route, times, gates, phase, last position and recent events. Missing origin/destination is filled from the flight's events or message text (with `routeSource`), and `arrivalChanges` flags a diversion or re-plan. |
 | `flight_messages` | Lists all messages for one flight, newest first. |
 | `station_status` | Shows a feeder station's status: details, equipment, published position (and whether it's owner-set, GeoIP or privacy-fuzzed), last report, lifetime and last-hour message counts, per-feed live status (feed-gateway stations) and coverage extent. |
@@ -38,13 +40,13 @@ Aircraft results flag `military`, and `pia`/`ladd` for aircraft in the FAA priva
 
 ## Do I need an Airframes API key?
 
-**No. airframes-mcp works without one**, and all 13 tools run keyless. A key makes a few things better:
+**No. airframes-mcp works without one.** 13 of its 15 tools run keyless; a key adds the two live-traffic tools and improves flight search:
 
 | Without a key | With a key |
 |---|---|
 | `find_flight` searches Airframes' newest flights (only about the last 10 minutes' worth) and the last 12 hours of messages for the callsign. It finds most airline flights, but can miss one whose messages never mention its flight number | `find_flight` also uses Airframes' live and active flight lists, so it finds any flight currently being tracked, and its matches include aircraft type, phase, military flag and message count |
 | `station_status` reports messages heard in the last hour (the API's 24-hour count endpoint currently fails) | May include the 24-hour count, still to be confirmed |
-| Planned tools for **flights in an area or at an airport** and **full ACARS decoding** won't work | Those tools will need a key when they arrive |
+| `flights_in_area` and `airport_flights` (what's flying near a place, an airport's arrivals and departures) say they need a key | They work: Airframes' live list has several thousand flights at any time. Read-only keys allow 200 requests a minute, 5,000 an hour and 50,000 a day |
 | Anonymous use may be rate-limited more tightly (the server retries once on HTTP 429) | Requests count against your own key's allowance |
 
 Everything else (aircraft lookups, messages and searches, flight details, tracks and routes, stations and alerts) works the same either way. When a feature does need a key, the tool says so clearly instead of failing.
@@ -54,7 +56,7 @@ Airframes' API is pre-release and its documentation says a key is required, so k
 ## What you need
 
 - Docker, or Python 3.11+.
-- Optionally, an **Airframes API key**. If you feed Airframes, you can usually get one free: email `api@airframes.io` with your station ID. The station must have been feeding for at least 7 days.
+- Optionally, an **Airframes API key**. If you feed Airframes, you can generate a read-only key yourself in your Airframes account (or email `api@airframes.io` with your station ID).
 
 Your key stays with you. It goes in an environment variable on your own machine and is never baked into the image.
 
@@ -139,7 +141,6 @@ Tools are grouped by topic in `src/airframes_mcp/tools/` (`airframes.py`, `messa
 
 ## Roadmap
 
-- Active flights in an area or at an airport
 - More position formats, and full message decoding with an API key (`/v1/acars/decode`)
 
 Ideas and pull requests are welcome. If you spot an issue, please raise an Issue here on GitHub.

@@ -17,7 +17,9 @@ INSTRUCTIONS = (
     "collected by volunteer feeders). Use find_airframe to identify an aircraft from its "
     "registration (tail, e.g. G-EUUA) or its ICAO 24-bit hex address (e.g. 400A0B). "
     "Use recent_messages to see what an aircraft has been sending; messages carry a flightId "
-    "that get_flight and flight_messages accept."
+    "that get_flight and flight_messages accept. find_flight takes a flight number. "
+    "flights_in_area (around coordinates or a station) and airport_flights (an airport's "
+    "arrivals/departures by ICAO code) show what is flying now; they need an API key."
 )
 
 

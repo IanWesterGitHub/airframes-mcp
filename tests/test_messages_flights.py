@@ -66,7 +66,7 @@ async def test_all_tools_registered_read_only():
     assert set(tools) == {"find_airframe", "recent_messages", "find_flight", "get_flight",
                           "flight_messages", "station_status", "station_messages", "station_aircraft",
                           "station_summary", "search_messages", "find_alerts",
-                          "nearby_stations", "flight_track"}
+                          "nearby_stations", "flight_track", "flights_in_area", "airport_flights"}
     assert all(t.annotations.read_only_hint for t in tools.values())
 
 

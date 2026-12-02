@@ -147,3 +147,21 @@ async def test_tools_station_status_and_summary():
     summary = await call("station_summary", {"station": KNOWN_STATION, "minutes": 30,
                                              "max_messages": 500})
     assert summary["found"] and "messagesPerHour" in summary
+
+
+async def test_tools_live_traffic_with_key():
+    """flights_in_area / airport_flights: real data with a key, a clear message without."""
+    server = build_server(AirframesClient())
+    async with Client(server) as client:
+        area = (await client.call_tool("flights_in_area", {"lat": 51.47, "lon": -0.45, "radius": 60})).structured_content
+        apt = (await client.call_tool("airport_flights", {"airport": "EGLL", "limit": 5})).structured_content
+    if not os.environ.get("AIRFRAMES_API_KEY"):
+        assert area["found"] is False and "API key" in area["error"]
+        assert apt["found"] is False and "API key" in apt["error"]
+        return
+    # Heathrow area always has traffic.
+    assert area["found"] and area["count"] > 0, area
+    f = area["flights"][0]
+    assert f.get("distance") is not None and f["distance"] <= 60 and f.get("position", {}).get("lat") is not None
+    assert apt["found"], apt
+    assert {"arrivals", "departures"} <= set(apt)
