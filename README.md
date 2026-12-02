@@ -129,7 +129,7 @@ Tools are grouped by topic in `src/airframes_mcp/tools/` (`airframes.py`, `messa
 - Active flights in an area or at an airport
 - More position formats, and full message decoding with an API key (`/v1/acars/decode`)
 
-Ideas and pull requests are welcome.
+Ideas and pull requests are welcome. If you spot an issue, please raise an Issue here on GitHub.
 
 ## Live API checks
 
