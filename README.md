@@ -88,7 +88,7 @@ Unless you set `MCP_AUTH_TOKEN` (below), the server has **no authentication**. K
 
 ### Exposing it to the internet (optional)
 
-To use the tools from Claude on the web or your phone without a computer at home, the server needs a public HTTPS address, for example through a Cloudflare Tunnel. **Protect it first.** Set a long random `MCP_AUTH_TOKEN` (32+ characters). Every request must then carry the token as `X-API-Key: <token>`, `X-Auth-Token: <token>` or `Authorization: Bearer <token>`, or as `?token=<token>` on the URL for clients that can't send headers, such as ChatGPT and Grok:
+To use the tools without a computer at home, the server needs a public HTTPS address, for example through a Cloudflare Tunnel. **Protect it first.** Set a long random `MCP_AUTH_TOKEN` (32+ characters). Every request must then carry the token as `X-API-Key: <token>`, `X-Auth-Token: <token>` or `Authorization: Bearer <token>`, or as `?token=<token>` on the URL for clients that can't send headers, such as ChatGPT and Grok:
 
 ```yaml
     environment:
