@@ -6,7 +6,9 @@ An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airfram
 
 > **Status: early, read-only.** The Airframes API is still pre-release, so its endpoints may change. This project has no connection to Airframes.io and is not endorsed by it.
 
-**Guides:** setting up the server with Docker (this page) · [remote access with a Cloudflare Tunnel](docs/remote-access-cloudflare-tunnel.md) · [adding it to Claude, ChatGPT, Grok and other AI assistants](docs/clients.md)
+> **Try it now:** get a free 24-hour demo link at **[airframes.trybyte.dev](https://airframes.trybyte.dev)** and add it to Claude, ChatGPT or Grok in two minutes. No sign-up or install needed. [How the demo works](docs/demo.md).
+
+**Guides:** [trying the demo](docs/demo.md) · setting up the server with Docker (this page) · [remote access with a Cloudflare Tunnel](docs/remote-access-cloudflare-tunnel.md) · [adding it to Claude, ChatGPT, Grok and other AI assistants](docs/clients.md)
 
 ## Tools
 
