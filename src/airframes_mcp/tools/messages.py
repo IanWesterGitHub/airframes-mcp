@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
@@ -232,6 +234,15 @@ def window_out(start: datetime, end: datetime | None) -> dict[str, str]:
     return {"from": _iso(start), "to": _iso(end) if end else "now"}
 
 
+def _page_cap() -> int | None:
+    """AIRFRAMES_MAX_PAGES caps pages per fetch (the public demo uses it to bound load)."""
+    try:
+        cap = int(os.environ.get("AIRFRAMES_MAX_PAGES", "") or 0)
+    except ValueError:
+        return None
+    return cap if cap > 0 else None
+
+
 async def fetch_raw_messages(
     api: AirframesClient, params: dict[str, Any], hours: float | None = None,
     max_pages: int = MAX_PAGES, stop: Any = None,
@@ -248,7 +259,8 @@ async def fetch_raw_messages(
             "limit": PAGE_SIZE}
     rows: list[dict[str, Any]] = []
     before_id = None
-    for _ in range(max_pages):
+    cap = _page_cap()
+    for _ in range(min(max_pages, cap) if cap else max_pages):
         page = await api.get("/v1/messages", {**base, "before_id": before_id})
         page = [m for m in (page or []) if isinstance(m, dict)]
         rows.extend(page)

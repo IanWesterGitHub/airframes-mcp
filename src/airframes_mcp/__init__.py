@@ -1,3 +1,3 @@
 """Unofficial MCP server for the Airframes.io API."""
 
-__version__ = "0.15.0"
+__version__ = "0.16.0"

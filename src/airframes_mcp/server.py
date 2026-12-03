@@ -9,6 +9,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 
 from airframes_mcp import __version__
 from airframes_mcp.auth import BearerTokenMiddleware
+from airframes_mcp.demo import DemoLimits, DemoTokenMiddleware, uvicorn_log_config
 from airframes_mcp.client import AirframesClient
 from airframes_mcp.tools import all_modules
 
@@ -25,11 +26,19 @@ INSTRUCTIONS = (
 )
 
 
-def build_server(client: AirframesClient | None = None) -> MCPServer:
+DEMO_NOTE = (
+    " This is a public, time-limited demo of airframes-mcp: each demo URL lasts 24 hours "
+    "and allows a limited number of tool calls, and very large searches may be cut short. "
+    "When a limit is reached, tell the user and mention they can self-host airframes-mcp "
+    "(github.com/IanWesterGitHub/airframes-mcp) for unlimited use."
+)
+
+
+def build_server(client: AirframesClient | None = None, demo: bool = False) -> MCPServer:
     mcp = MCPServer(
         name="airframes",
-        title="Airframes.io (unofficial)",
-        instructions=INSTRUCTIONS,
+        title="Airframes.io (unofficial)" + (" - demo" if demo else ""),
+        instructions=INSTRUCTIONS + (DEMO_NOTE if demo else ""),
         version=__version__,
         website_url="https://github.com/IanWesterGitHub/airframes-mcp",
     )
@@ -41,7 +50,8 @@ def build_server(client: AirframesClient | None = None) -> MCPServer:
 
 def main() -> None:
     transport = os.environ.get("MCP_TRANSPORT", "stdio").lower()
-    server = build_server()
+    demo_secret = os.environ.get("MCP_DEMO_SECRET", "").strip()
+    server = build_server(demo=bool(demo_secret))
     if transport == "stdio":
         server.run("stdio")
         return
@@ -57,15 +67,22 @@ def main() -> None:
         else None
     )
     token = os.environ.get("MCP_AUTH_TOKEN", "").strip()
-    if not token:
+    if not token and not demo_secret:
         server.run("streamable-http", host=host, port=port, transport_security=security)
         return
 
     import uvicorn
 
-    app = BearerTokenMiddleware(server.streamable_http_app(transport_security=security, host=host), token)
-    print("MCP_AUTH_TOKEN set: requests must send the token (X-API-Key, X-Auth-Token, Authorization: Bearer or ?token= in the URL)", flush=True)
-    uvicorn.run(app, host=host, port=port, log_level="info")
+    inner = server.streamable_http_app(transport_security=security, host=host)
+    if demo_secret:
+        limits = DemoLimits.from_env()
+        app = DemoTokenMiddleware(inner, demo_secret, limits)
+        print(f"DEMO MODE: only demo tokens accepted; limits {limits.per_token}/token, "
+              f"{limits.per_hour}/hour, {limits.per_day}/day; MCP_AUTH_TOKEN ignored", flush=True)
+    else:
+        app = BearerTokenMiddleware(inner, token)
+        print("MCP_AUTH_TOKEN set: requests must send the token (X-API-Key, X-Auth-Token, Authorization: Bearer or ?token= in the URL)", flush=True)
+    uvicorn.run(app, host=host, port=port, log_level="info", log_config=uvicorn_log_config())
 
 
 if __name__ == "__main__":

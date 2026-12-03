@@ -121,6 +121,11 @@ AIRFRAMES_API_KEY=af_... MCP_TRANSPORT=http airframes-mcp  # HTTP on :8000/mcp
 | `MCP_HOST` / `MCP_PORT` | `0.0.0.0` / `8000` | HTTP bind address |
 | `MCP_AUTH_TOKEN` | – | If set, HTTP requests must send the token as `X-API-Key`, `X-Auth-Token`, `Authorization: Bearer` or `?token=` on the URL (for internet-exposed instances) |
 | `MCP_ALLOWED_HOSTS` | – | Comma-separated names/addresses clients use to reach the server, e.g. `nas.local:*`. When set, requests addressed to any other name are refused (protection against DNS rebinding) |
+| `AIRFRAMES_MAX_REQUESTS_PER_MINUTE` / `AIRFRAMES_MAX_REQUESTS_PER_HOUR` | – | Ceilings on requests this server makes to Airframes; over them, tools answer "busy" instead of calling the API |
+| `AIRFRAMES_MAX_PAGES` | – | Caps API pages fetched per search (bounds the cost of very large searches) |
+| `MCP_DEMO_SECRET` | – | Public demo mode (see [#38](https://github.com/IanWesterGitHub/airframes-mcp/issues/38)): accept only signed, self-expiring demo tokens made with this secret (32+ characters), with the quotas below. `scripts/demo_token.py` mints tokens by hand |
+| `DEMO_CALLS_PER_TOKEN` / `DEMO_CALLS_PER_HOUR` / `DEMO_CALLS_PER_DAY` | 100 / 300 / 2000 | Demo mode tool-call quotas: per token, and across all tokens |
+| `DEMO_DENY_JTI` | – | Demo mode: comma-separated token ids to revoke |
 
 ## Updating
 
