@@ -2,10 +2,10 @@ name: Daily live API check
 
 # Guards against Airframes API changes breaking airframes-mcp, and saves the repo's
 # traffic figures (GitHub keeps them for only 14 days).
-# Runs once a day (05:23 UTC) and on demand (Actions tab -> "Run workflow").
+# Runs once a day at 05:23 UTC and on demand (Actions tab -> "Run workflow").
+# The daily schedule lives in the github-actions-cron Cloudflare Worker, which starts
+# this workflow via workflow_dispatch (GitHub's own scheduler runs late or skips runs).
 on:
-  schedule:
-    - cron: "23 5 * * *"
   workflow_dispatch:
 
 permissions:
