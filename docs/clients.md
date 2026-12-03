@@ -25,7 +25,7 @@ Use a header when the client supports one. A token in a URL can end up in logs (
 
 Add it once as a **custom connector**; it then works everywhere you use Claude.
 
-1. In Claude, go to **Customize → Connectors → + Add → Add custom connector** (on Team and Enterprise plans an Owner adds it under **Organization settings → Connectors**).
+1. In Claude, go to **Customize → Connectors → + → Add custom connector** (on Team and Enterprise plans an Owner adds it under **Organization settings → Connectors**).
 2. **Name:** `Airframes`
 3. **URL:** `https://airframes-mcp.example.com/mcp`, then **Continue**.
 4. Under **Authentication**, choose **No sign in**.
@@ -35,7 +35,7 @@ Add it once as a **custom connector**; it then works everywhere you use Claude.
 Notes:
 
 - **The first 401 in the server log is normal.** When you add the connector, Claude probes the server before the header is configured, then looks for OAuth settings under `/.well-known/…`. The server answers 404 there on purpose, so Claude offers "No sign in". After that you should see `200 OK`.
-- **New tools need a new chat.** Existing chats keep the tool list they started with.
+- **New tools need a new chat** after an update ([Updating](../README.md#updating)).
 - **Remove any older local setup.** If you previously added airframes-mcp to `claude_desktop_config.json`, remove that entry once the connector works, or Claude Desktop shows two copies of every tool.
 
 ### Claude Desktop without a public server (local only)

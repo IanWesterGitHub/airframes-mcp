@@ -115,10 +115,6 @@ Your AI app then sends the token with every request, in a header or on the end o
 
 Anyone who has the token can use your server and your Airframes API key's quota, so keep it private, and change it if it ever leaks. Leave `MCP_AUTH_TOKEN` unset for LAN-only instances.
 
-### Connecting your AI assistant
-
-**[Adding airframes-mcp to your AI assistant](docs/clients.md)** covers Claude (custom connector, or Claude Desktop starting the container locally), ChatGPT, Grok and other MCP clients.
-
 ## Run it with Python
 
 ```bash
@@ -126,6 +122,12 @@ pip install git+https://github.com/IanWesterGitHub/airframes-mcp
 AIRFRAMES_API_KEY=af_... airframes-mcp                     # stdio
 AIRFRAMES_API_KEY=af_... MCP_TRANSPORT=http airframes-mcp  # HTTP on :8000/mcp
 ```
+
+Message decoding also needs Node.js 18+ and Airframes' decoder, which the Docker image includes. Without them, everything except decoding still works; [CONTRIBUTING.md](CONTRIBUTING.md#making-a-change) shows how to add them when running from a copy of the code.
+
+## Connect your AI assistant
+
+**[Adding airframes-mcp to your AI assistant](docs/clients.md)** covers Claude (custom connector, or Claude Desktop starting the container locally), ChatGPT, Grok and other MCP clients.
 
 ## Configuration
 
@@ -155,7 +157,7 @@ These power the free demo at [airframes.trybyte.dev](https://airframes.trybyte.d
 
 ## Updating
 
-Pull the latest image and redeploy (in Dockhand or Portainer, redeploy the stack with "pull image" ticked; on the command line, `docker compose pull && docker compose up -d`). Then start a **new chat** in your AI app, because existing chats keep the tool list they started with. If the app still shows the old tools, disconnect and reconnect the connector, or restart the app.
+Pull the latest image and redeploy (in Dockhand or Portainer, redeploy the stack with "pull image" ticked; on the command line, `docker compose pull && docker compose up -d`). If you run it with Python, use `pip install --upgrade git+https://github.com/IanWesterGitHub/airframes-mcp`. Then start a **new chat** in your AI app, because existing chats keep the tool list they started with. If the app still shows the old tools, disconnect and reconnect the connector, or restart the app.
 
 ## Roadmap
 
@@ -179,7 +181,7 @@ If either fails, the job opens an `api-change` issue (or comments on the existin
 
 ## Credits
 
-Message decoding uses Airframes' open-source [ACARS decoder](https://github.com/airframesio/acars-decoder-typescript) (`@airframes/acars-decoder`, MIT licence), bundled in the Docker image with Node.js. Running from source instead? Install it with `npm ci --prefix decoder` (needs Node.js 18+); without it, everything except decoding still works.
+Message decoding uses Airframes' open-source [ACARS decoder](https://github.com/airframesio/acars-decoder-typescript) (`@airframes/acars-decoder`, MIT licence), bundled in the Docker image.
 
 ## Licence
 

@@ -1,6 +1,6 @@
 # Remote access with a Cloudflare Tunnel
 
-By default airframes-mcp runs on your home network, and Claude reaches it through Claude Desktop on a computer at home. That works on that computer, but not in Claude on the web, on your phone, or in voice mode in the car, and only while the computer is awake.
+Run on its own, airframes-mcp is only reachable on your home network, so you can only use it from a computer at home. To use it from Claude on the web, your phone or voice mode in the car, or from ChatGPT or Grok, it needs a public HTTPS address.
 
 This guide puts the server behind a **Cloudflare Tunnel** with a token, so you can add it to Claude as a **custom connector** (or to ChatGPT, Grok and other MCP clients) and use it everywhere, with no computer at home involved. It covers the server side; [the client guide](clients.md) covers adding it to your AI assistant.
 
@@ -22,13 +22,7 @@ No ports are opened on your router: `cloudflared` connects outwards to Cloudflar
 
 ## 1. Create a token
 
-Pick a long random secret, **at least 32 characters**. For example, run this on any Mac or Linux machine:
-
-```bash
-openssl rand -base64 36 | tr -d '/+=' | cut -c1-48
-```
-
-or use a password manager's generator (letters and digits only). Anyone who has this token can use your server, and your Airframes API key's quota, so treat it like a password.
+Create a long random token (at least 32 characters, letters and numbers only) with your password manager or the `openssl` command, as described in [Exposing it to the internet](../README.md#exposing-it-to-the-internet-optional) in the README. Anyone who has this token can use your server, and your Airframes API key's quota, so treat it like a password.
 
 > If your Docker manager (Dockhand, Portainer, …) can mark variables as secret, decide whether you want to be able to see the value again later. Secret values are usually masked once saved.
 
@@ -107,6 +101,8 @@ In **Zero Trust → Networks → Tunnels**, open your tunnel, go to **Public Hos
 | Service type | `HTTP` |
 | URL | `airframes-mcp-public:8000` (the container name and port) |
 
+Newer dashboards have a single **Service URL** field instead of Service type and URL: enter `http://airframes-mcp-public:8000`.
+
 Save. Cloudflare creates the DNS record for you.
 
 ## 4. Check it's protected
@@ -125,7 +121,6 @@ The server is ready. Follow **[Adding airframes-mcp to your AI assistant](client
 
 ## Good to know
 
-- **Token options.** The server accepts the token as `X-API-Key`, `X-Auth-Token` or `Authorization: Bearer <token>`, or as `?token=<token>` on the URL for clients that can't set headers (such as ChatGPT and Grok). Prefer a header when the client supports one.
 - **Changing the token.** Update `MCP_AUTH_TOKEN`, redeploy the stack, then update every client ([details](clients.md#changing-the-token)).
-- **Updating.** Redeploy the stack with "pull" to get the latest image. After a new version adds tools, start a new chat to see them.
+- **Updating.** See [Updating](../README.md#updating) in the README.
 - **Security.** The server is read-only and only serves Airframes data, but keep the token private: it protects your API key's quota. To add an extra layer, Cloudflare WAF rules or rate limiting on the hostname work as normal.
