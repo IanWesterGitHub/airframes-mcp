@@ -37,15 +37,28 @@ DEMO_NOTE = (
 )
 
 
+KEY_NOTE = (
+    " This server has an Airframes API key configured, so flights_in_area and "
+    "airport_flights (what is flying now, and airport arrivals/departures) are available."
+)
+
+NO_KEY_NOTE = (
+    " This server has no Airframes API key configured, so flights_in_area and "
+    "airport_flights will not work here; every other tool does."
+)
+
+
 def build_server(client: AirframesClient | None = None, demo: bool = False) -> MCPServer:
+    api = client or AirframesClient()
     mcp = MCPServer(
         name="airframes",
         title="Airframes.io (unofficial)" + (" - demo" if demo else ""),
-        instructions=INSTRUCTIONS + (DEMO_NOTE if demo else ""),
+        instructions=INSTRUCTIONS
+        + (KEY_NOTE if api.api_key else NO_KEY_NOTE)
+        + (DEMO_NOTE if demo else ""),
         version=__version__,
         website_url="https://github.com/IanWesterGitHub/airframes-mcp",
     )
-    api = client or AirframesClient()
     for module in all_modules():
         module.register(mcp, api)
     return mcp
