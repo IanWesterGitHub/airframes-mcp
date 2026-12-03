@@ -110,6 +110,20 @@ async def test_middleware_counts_only_tool_calls_and_replays_body():
         assert r4.json()["result"]["resultType"] == "complete"
 
 
+async def test_usage_log_lines_never_contain_the_token(capsys):
+    t = mint_token(SECRET, 3600, jti="secretjti")
+    async with _client() as c:
+        await c.post(f"/mcp?token={t}", json=CALL)
+        await c.post(f"/mcp?token={t}", json={**CALL, "params": {"name": "Robert'); DROP"}})
+        r = await c.post(f"/mcp?token={t}", json=CALL)
+    out = capsys.readouterr().out
+    assert out.splitlines() == ["DEMO new-link", "DEMO call tool=find_airframe",
+                                "DEMO call tool=other", "DEMO refused reason=token-limit"]
+    assert t not in out and "secretjti" not in out
+    text = r.json()["result"]["content"][0]["text"]
+    assert "airframes.trybyte.dev" in text and "tomorrow" not in text
+
+
 async def test_middleware_denylist():
     t = mint_token(SECRET, 3600, jti="badbad")
     async with _client(DemoLimits(deny=frozenset({"badbad"}))) as c:
