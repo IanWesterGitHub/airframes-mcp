@@ -353,7 +353,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         aircraft: str | None = None,
         hours: int = 12,
     ) -> dict[str, Any]:
-        """Track of a flight or aircraft built from the position reports in its messages:
+        """Trace where a flight or aircraft has been, from the position reports in its messages:
         ARINC POS reports, KLM-style POS, label 16, FST flight status, CPDLC/ADS-C logons,
         label 83 and label 1L. Each point has time, lat/lon, altitude where reported,
         waypoints, and the decoded format. Oldest first. Use this for "where has it been?"
@@ -410,7 +410,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
 
     @mcp.tool(annotations=READ_ONLY)
     async def get_flight(flight_id: int) -> dict[str, Any]:
-        """Details of one flight on Airframes.io: callsign, aircraft, airline, route,
+        """Get the details of one flight on Airframes.io: callsign, aircraft, airline, route,
         scheduled/estimated/actual times, gates, phase, last known position and recent events.
 
         When the flight record has no origin or destination, they are filled from the
@@ -443,7 +443,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         flight_id: int, limit: int = 30, hours: int = 24, text: str | None = None,
         labels: str | None = None, include_link_messages: bool = False, decode: bool = False,
     ) -> dict[str, Any]:
-        """ACARS/VDL/HFDL messages Airframes received for one flight, newest first.
+        """Read the ACARS/VDL/HFDL messages Airframes received for one flight, newest first.
         Copies heard by several stations are merged, with heardBy listing the stations.
 
         Args:

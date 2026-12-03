@@ -139,7 +139,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         military: Literal["all", "military", "civil"] = "all",
         limit: int = 50,
     ) -> dict[str, Any]:
-        """Flights Airframes is tracking right now around a point or a feeder station,
+        """Show the flights Airframes is tracking right now around a point or a feeder station,
         nearest first, e.g. "what's flying within 30 miles of Manchester?".
 
         Args:
@@ -205,7 +205,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         military: Literal["all", "military", "civil"] = "all",
         limit: int = 40,
     ) -> dict[str, Any]:
-        """Current arrivals and departures at an airport that Airframes is tracking,
+        """Show current arrivals and departures at an airport that Airframes is tracking,
         e.g. "what's inbound to Manchester?" or "departures from EGLL".
 
         Args:

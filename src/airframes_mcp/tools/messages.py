@@ -310,7 +310,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         include_link_messages: bool = False,
         decode: bool = False,
     ) -> dict[str, Any]:
-        """Recent ACARS/VDL/HFDL messages Airframes has received from or to an aircraft.
+        """Look up the latest ACARS/VDL/HFDL messages Airframes has received from or to an aircraft.
 
         Args:
             identifier: Registration/tail (e.g. "C-FIUW") or ICAO hex address (e.g. "C0173F").
