@@ -1,18 +1,18 @@
 # Try airframes-mcp in 2 minutes
 
-You can try airframes-mcp without installing anything. Get a free demo link, add it to your AI assistant, and ask about aircraft, flights and the ACARS messages they send, using live data from the [Airframes.io](https://airframes.io) volunteer feeder network.
+You can try airframes-mcp for free without installing anything. Get a free demo link, add it to your AI assistant, and ask about aircraft, flights and the ACARS messages they send, using live data from the [Airframes.io](https://airframes.io) volunteer feeder network.
 
 **→ [airframes.trybyte.dev](https://airframes.trybyte.dev)**
 
-- **No sign-up:** no account, no email address.
-- **Works with:** Claude (web, desktop and phone), ChatGPT, Grok and any other app that supports remote MCP servers.
+- **No sign-up:** no account needed, no email address required.
+- **Works with:** Claude (web, desktop and phone), ChatGPT, Grok and any other AI app that supports remote MCP servers.
 - **Free:** each link lasts **24 hours** and allows **100 lookups**.
 
 > This is an **unofficial** demo of an open-source project. It isn't affiliated with or endorsed by Airframes.io.
 
 ## 1. Get your link
 
-Open [airframes.trybyte.dev](https://airframes.trybyte.dev), wait for the Cloudflare check to show **Success!**, and click **Get my 24-hour link**. Copy the link it gives you. It looks like this:
+Open [airframes.trybyte.dev](https://airframes.trybyte.dev), wait for the Cloudflare check to show **Success!**, and then click **Get my 24-hour link**. Copy the link it gives you. It looks like this:
 
 ```
 https://airframes.trybyte.dev/mcp?token=afd1.eyJ2Ijo...
@@ -70,7 +70,7 @@ You don't need to know the tool names: ask in plain English and the assistant pi
 | Shared limits | The demo also has hourly and daily limits shared by everyone, so it may occasionally say it's busy |
 | Large searches | Very large searches may be cut short |
 
-When a link runs out or expires, your assistant will tell you. Get a fresh link from [airframes.trybyte.dev](https://airframes.trybyte.dev) and replace the old one in your connector settings.
+When a link runs out or expires, your AI assistant will tell you. Get a fresh link from [airframes.trybyte.dev](https://airframes.trybyte.dev) and replace the old one in your connector settings.
 
 ## Privacy
 
@@ -91,7 +91,7 @@ When a link runs out or expires, your assistant will tell you. Get a fresh link 
 
 ## Want more?
 
-The demo is a taster. To get unlimited use with your own Airframes API key, run airframes-mcp yourself. Setup with Docker or Python is simple and takes a few minutes:
+The demo is designed to be a taster so you can try the MCP before deciding if you want to implement it fully. To get unlimited use with your own Airframes API key, run airframes-mcp yourself. Setup with Docker or Python is simple and takes a few minutes:
 
 - [Run it with Docker](../README.md#run-it-with-docker-recommended) (a Raspberry Pi or NAS is fine)
 - [Reach it from anywhere with a Cloudflare Tunnel](remote-access-cloudflare-tunnel.md)
