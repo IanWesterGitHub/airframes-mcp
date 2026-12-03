@@ -2,11 +2,11 @@
 
 [![CI](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/ci.yml) [![Daily live API check](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/live.yml/badge.svg)](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/live.yml)
 
-An **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airframes.io](https://airframes.io) API. It lets AI assistants such as Claude, ChatGPT and Grok look up aircraft and ACARS data that Airframes feeders collect.
+This is an **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airframes.io](https://airframes.io) API. It lets you use an AI assistant such as Claude, ChatGPT or Grok to look up, in plain English, the aircraft and ACARS data that Airframes feeders collect. For example: "Find flight BA117 and show me its route and latest position, then show me its latest messages and decode them."
 
-> **Status: early, read-only.** The Airframes API is still pre-release, so its endpoints may change. This project has no connection to Airframes.io and is not endorsed by it.
+> **Status: early, read-only.** The Airframes API is still pre-release, so its endpoints may change. We check the API for changes daily ([Live API checks](#live-api-checks)) and update the server when it changes. This project has no connection to Airframes.io and is not endorsed by it.
 
-> **Try it now:** get a free 24-hour demo link at **[airframes.trybyte.dev](https://airframes.trybyte.dev)** and add it to Claude, ChatGPT or Grok in two minutes. No sign-up or install needed. [How the demo works](docs/demo.md).
+> **Try it now:** get a free 24-hour demo link at **[airframes.trybyte.dev](https://airframes.trybyte.dev)** and add it to Claude, ChatGPT or Grok in two minutes. No sign-up or install is needed for the demo. [How the demo works](docs/demo.md).
 
 **Guides:** [trying the demo](docs/demo.md) · setting up the server with Docker (this page) · [remote access with a Cloudflare Tunnel](docs/remote-access-cloudflare-tunnel.md) · [adding it to Claude, ChatGPT, Grok and other AI assistants](docs/clients.md)
 
@@ -37,7 +37,7 @@ Station and search tools take `hours`, `minutes`, or an explicit UTC window with
 
 Message tools merge copies of the same message heard by several stations (`heardBy` lists them) and hide link-level housekeeping (`_d`, `Q0`, `SQ`) unless `include_link_messages` is set.
 
-**Privacy:** the station tools show only the position Airframes itself publishes for a station: exact if the owner set it and left privacy off, otherwise a GeoIP guess or the privacy-fuzzed point. They say which kind it is. They never return IP addresses, raw GeoIP or user location fields, or owner details, and `nearby_stations` gives distances, not other stations' coordinates. If you don't want your station's exact position shown, turn on the privacy option in your Airframes station settings.
+**Privacy:** the station tools show only the position Airframes itself publishes for a station: exact if the owner set it and left privacy off, otherwise a GeoIP guess or the privacy-fuzzed point. We will say if a location is fuzzed. We never return IP addresses, raw GeoIP or user location fields, or owner details, and `nearby_stations` gives distances, not other stations' coordinates. If you are a feeder and don't want your station's exact position shown, turn on the "fuzz location" option in your Airframes station settings.
 
 Aircraft results flag `military`, and `pia`/`ladd` for aircraft in the FAA privacy programmes. `station_aircraft` and `station_summary` can filter on them.
 
@@ -52,22 +52,22 @@ Aircraft results flag `military`, and `pia`/`ladd` for aircraft in the FAA priva
 | `flights_in_area` and `airport_flights` (what's flying near a place, an airport's arrivals and departures) say they need a key | They work: Airframes' live list has several thousand flights at any time. Read-only keys allow 200 requests a minute, 5,000 an hour and 50,000 a day |
 | Anonymous use may be rate-limited more tightly (the server retries once on HTTP 429) | Requests count against your own key's allowance |
 
-Everything else (aircraft lookups, messages and searches, flight details, tracks and routes, stations and alerts) works the same either way. When a feature does need a key, the tool says so clearly instead of failing.
+Everything else (aircraft lookups, messages and searches, flight details, tracks and routes, stations and alerts) works the same either way. When a feature does need a key and you've not supplied one, the tool says so clearly instead of failing.
 
-Airframes' API is pre-release and its documentation says a key is required, so keyless access could end at any time. Keys are requested on the [Airframes.io](https://airframes.io) website, so it's worth getting one anyway.
+Please note that Airframes' API (on which this repo depends) is pre-release and its documentation says a key IS required, so keyless access could end at any time. Keys are requested on the [Airframes.io](https://airframes.io) website, so it's worth getting one anyway to future-proof your setup (see below).
 
-## What you need
+## What you need to run the MCP server
 
 - Docker, or Python 3.11+.
 - Optionally, an **Airframes API key**. Sign in at [airframes.io](https://airframes.io) and generate one from your account's API settings. A **read-only** key is all airframes-mcp needs (and all you should give it).
 
-Your key stays with you. It goes in an environment variable on your own machine and is never baked into the image.
+Your key is private to you. It goes in an environment variable on your own machine and is never baked into the image.
 
 ## Run it with Docker (recommended)
 
 The image is built for both `amd64` (most NAS boxes and PCs) and `arm64` (Raspberry Pi 4/5, Apple Silicon).
 
-### As a long-running service (NAS / Dockhand / Portainer)
+### As a long-running service using Docker
 
 Create a stack from `compose.yaml`:
 
@@ -84,13 +84,23 @@ services:
       - "8765:8000"
 ```
 
-If you have a key, put it in the stack's environment (`.env`) as `AIRFRAMES_API_KEY=...`; otherwise leave it out. The MCP endpoint is then at `http://<your-host>:8765/mcp`.
+If you have a key, put it in the stack's environment (`.env`) as `AIRFRAMES_API_KEY=...`; otherwise leave it out. The MCP endpoint is then exposed at `http://<your-host>:8765/mcp`.
 
-Unless you set `MCP_AUTH_TOKEN` (below), the server has **no authentication**. Keep it on your LAN or behind Tailscale/a VPN, and don't expose it to the internet. For extra protection on a LAN, set `MCP_ALLOWED_HOSTS` to the names and addresses you connect with (for example `nas.local:*,192.168.1.10:*`). The server then only answers requests addressed to those names. This "Host-header checking" stops a malicious web page from using your own browser to reach the server through a different domain name (a trick called DNS rebinding). It's off unless you set it; with `MCP_AUTH_TOKEN` set as well, it's an extra layer rather than essential.
+Unless you set `MCP_AUTH_TOKEN` (see below), the server endpoint has **no authentication**. Keep it on your LAN or put it behind Tailscale or a VPN if you want remote access. Don't expose it to the internet directly. 
+
+For extra protection on a LAN, set `MCP_ALLOWED_HOSTS` to the names and addresses you connect with (for example `nas.local:*,192.168.1.10:*`). The server then only answers requests addressed to those names. This "Host-header checking" stops a malicious web page from using your own browser to reach the server through a different domain name (a trick called DNS rebinding). It's off unless you set it; with `MCP_AUTH_TOKEN` set as well, it's an extra layer rather than essential.
 
 ### Exposing it to the internet (optional)
 
-To use the tools without a computer at home, the server needs a public HTTPS address, for example through a Cloudflare Tunnel. **Protect it first.** Set a long random `MCP_AUTH_TOKEN` (32+ characters). Every request must then carry the token as `X-API-Key: <token>`, `X-Auth-Token: <token>` or `Authorization: Bearer <token>`, or as `?token=<token>` on the URL for clients that can't send headers, such as ChatGPT and Grok:
+To use the tools without you needing to be sat at a computer at home, the server needs a public HTTPS address, for example through a Cloudflare Tunnel. **Protect it first** with a secret token, so only you (and anyone you give it to) can use it.
+
+**1. Create a token.** Make a long random string, at least 32 characters, using **letters and numbers only** (symbols can break when the token goes on the end of a URL). Either generate one with your password manager (1Password, Bitwarden, Apple Passwords and so on; set it to 48 characters with symbols turned off) and save it there, or run this on any Mac or Linux machine:
+
+```bash
+openssl rand -base64 36 | tr -d '/+=' | cut -c1-48
+```
+
+**2. Add it to the server.** Put the token in the stack's environment (`.env`) as `MCP_AUTH_TOKEN=...` and add it to your compose file:
 
 ```yaml
     environment:
@@ -99,7 +109,11 @@ To use the tools without a computer at home, the server needs a public HTTPS add
       MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN}
 ```
 
-Then put it behind HTTPS. **[Step-by-step guide: Cloudflare Tunnel](docs/remote-access-cloudflare-tunnel.md)**. Anyone who has the token can use your Airframes API key's quota, so keep it private. Leave `MCP_AUTH_TOKEN` unset for LAN-only instances.
+Your AI app then sends the token with every request, in a header or on the end of the URL (ChatGPT and Grok need the URL form); [the client guide](docs/clients.md) shows how for each app.
+
+**3. Put your server behind HTTPS.** **[Step-by-step guide: Cloudflare Tunnel](docs/remote-access-cloudflare-tunnel.md)**.
+
+Anyone who has the token can use your server and your Airframes API key's quota, so keep it private, and change it if it ever leaks. Leave `MCP_AUTH_TOKEN` unset for LAN-only instances.
 
 ### Connecting your AI assistant
 
@@ -119,33 +133,29 @@ AIRFRAMES_API_KEY=af_... MCP_TRANSPORT=http airframes-mcp  # HTTP on :8000/mcp
 |----------|---------|---------|
 | `AIRFRAMES_API_KEY` | – | Your Airframes API key (optional, see [Do I need an Airframes API key?](#do-i-need-an-airframes-api-key)) |
 | `AIRFRAMES_API_URL` | `https://api.airframes.io` | API base URL |
-| `MCP_TRANSPORT` | `stdio` | `stdio` or `http` |
+| `MCP_TRANSPORT` | `stdio` | How AI apps talk to the server. `http`: the server runs as a long-lived service and apps connect to `http://<host>:<port>/mcp` over the network (needed for custom connectors, ChatGPT, Grok, and for the Docker compose setup above). `stdio`: the AI app starts the server itself on the same computer and talks to it directly, with no network port (for example Claude Desktop launching it via `docker run -i` or the Python command) |
 | `MCP_HOST` / `MCP_PORT` | `0.0.0.0` / `8000` | HTTP bind address |
 | `MCP_AUTH_TOKEN` | – | If set, HTTP requests must send the token as `X-API-Key`, `X-Auth-Token`, `Authorization: Bearer` or `?token=` on the URL (for internet-exposed instances) |
 | `MCP_ALLOWED_HOSTS` | – | Comma-separated names/addresses clients use to reach the server, e.g. `nas.local:*`. When set, requests addressed to any other name are refused (protection against DNS rebinding) |
 | `AIRFRAMES_MAX_REQUESTS_PER_MINUTE` / `AIRFRAMES_MAX_REQUESTS_PER_HOUR` | – | Ceilings on requests this server makes to Airframes; over them, tools answer "busy" instead of calling the API |
 | `AIRFRAMES_MAX_PAGES` | – | Caps API pages fetched per search (bounds the cost of very large searches) |
-| `MCP_DEMO_SECRET` | – | Public demo mode (see [#38](https://github.com/IanWesterGitHub/airframes-mcp/issues/38)): accept only signed, self-expiring demo tokens made with this secret (32+ characters), with the quotas below. `scripts/demo_token.py` mints tokens by hand |
-| `DEMO_CALLS_PER_TOKEN` / `DEMO_CALLS_PER_HOUR` / `DEMO_CALLS_PER_DAY` | 100 / 300 / 2000 | Demo mode tool-call quotas: per token, and across all tokens |
-| `DEMO_DENY_JTI` | – | Demo mode: comma-separated token ids to revoke |
+
+<details>
+<summary>Settings for running a public demo (you won't need these for your own server)</summary>
+
+These power the free demo at [airframes.trybyte.dev](https://airframes.trybyte.dev). Setting `MCP_DEMO_SECRET` switches the server into demo mode, where it accepts only signed, self-expiring demo links and `MCP_AUTH_TOKEN` is ignored.
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `MCP_DEMO_SECRET` | – | Secret (32+ characters) used to sign and check demo links. `scripts/demo_token.py` makes a link by hand |
+| `DEMO_CALLS_PER_TOKEN` / `DEMO_CALLS_PER_HOUR` / `DEMO_CALLS_PER_DAY` | 100 / 300 / 2000 | Tool-call limits: per link, and across all links |
+| `DEMO_DENY_JTI` | – | Comma-separated link ids to revoke |
+
+</details>
 
 ## Updating
 
-Redeploy the stack with "pull" (in Dockhand or Portainer, or `docker compose pull && docker compose up -d`). When a new version adds or changes tools:
-- **Custom connector** (claude.ai, phone, Desktop): start a **new chat**. Existing chats keep the tool list they started with.
-- **Claude Desktop config file** (stdio / `mcp-remote`): quit Claude Desktop completely (⌘Q) and reopen it.
-
-## Development
-
-```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
-pytest
-```
-
-The tests mock the Airframes API, so you don't need a key to run them.
-
-Tools are grouped by topic in `src/airframes_mcp/tools/` (`airframes.py`, `messages.py`, `flights.py`, `stations.py`, `alerts.py`). Each file has a `register(mcp, api)` function. To add a group, create a new file and list it in `tools/__init__.py`. On every push, GitHub Actions runs the tests, then builds and publishes the multi-arch image to GHCR.
+Pull the latest image and redeploy (in Dockhand or Portainer, redeploy the stack with "pull image" ticked; on the command line, `docker compose pull && docker compose up -d`). Then start a **new chat** in your AI app, because existing chats keep the tool list they started with. If the app still shows the old tools, disconnect and reconnect the connector, or restart the app.
 
 ## Roadmap
 
@@ -155,9 +165,8 @@ The roadmap lives in GitHub Issues: **[open issues labelled `roadmap`](https://g
 - [#35](https://github.com/IanWesterGitHub/airframes-mcp/issues/35) Daily station digest: what did my station hear?
 - [#36](https://github.com/IanWesterGitHub/airframes-mcp/issues/36) Aircraft flight history
 - [#37](https://github.com/IanWesterGitHub/airframes-mcp/issues/37) More position report formats
-- [#38](https://github.com/IanWesterGitHub/airframes-mcp/issues/38) Public demo endpoint with 24-hour trial tokens (next up)
 
-Ideas, bug reports and pull requests are welcome: please [open an issue](https://github.com/IanWesterGitHub/airframes-mcp/issues/new). A 👍 on an existing roadmap issue helps decide what comes next. Requests that are already on the roadmap are closed as duplicates of the roadmap issue, so follow that one for progress.
+Ideas, bug reports and pull requests are welcome: please [open an issue](https://github.com/IanWesterGitHub/airframes-mcp/issues/new). If you'd like to work on the code, see [CONTRIBUTING.md](CONTRIBUTING.md). A 👍 on an existing roadmap issue helps decide what comes next. Requests that are already on the roadmap are closed as duplicates of the roadmap issue, so follow that one for progress.
 
 ## Live API checks
 
@@ -166,9 +175,7 @@ Every day at 05:23 UTC, a scheduled GitHub Actions job (`.github/workflows/live.
 1. **Spec check** (`scripts/check_spec.py`): compares Airframes' published OpenAPI spec with the list of endpoints, parameters and fields this server relies on, and fails if any have gone. Additions are reported for information.
 2. **Live tests** (`tests/live/`): about 15 real calls checking response shapes, filters (`until`, `exclude_labels`, `before_id`, text search), that the position decoders still match current traffic, and that `find_flight` and the station tools work end to end.
 
-If either fails, the job opens an `api-change` issue, or comments on the existing one, and closes it automatically once checks pass again. The job uses `AIRFRAMES_API_KEY` from the repository's Actions secrets if set, and runs keyless otherwise. To run it locally: `AIRFRAMES_LIVE=1 pytest -m live tests/live -v`.
-
-The same workflow also saves the repository's traffic (views, clones, referrers, popular pages, stars and container-image pulls) to `stats/traffic.json` on the `stats` branch, because GitHub keeps traffic figures for only 14 days. That needs a `GH_TRAFFIC_TOKEN` Actions secret (a fine-grained token with *Administration: Read-only* on the repository); without it the step is skipped.
+If either fails, the job opens an `api-change` issue (or comments on the existing one) and closes it automatically once the checks pass again.
 
 ## Credits
 
