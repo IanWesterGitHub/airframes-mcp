@@ -156,6 +156,6 @@
    "watchers": 0
   }
  },
- "updated_at": "2026-12-03T05:10:58Z",
+ "updated_at": "2026-12-03T05:23:23Z",
  "notes": "views_daily/clones_daily are per UTC day from GitHub (kept here beyond GitHub's 14 days); last_14_days referrers/pages are GitHub's rolling 14-day totals; image_downloads_total is the package page's all-time count and includes the maintainer's own pulls."
 }
