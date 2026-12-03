@@ -6,7 +6,7 @@ Thanks for your interest. airframes-mcp is a small, unofficial, community projec
 
 - **Report a bug.** [Open an issue](https://github.com/IanWesterGitHub/airframes-mcp/issues/new) and say what you asked your AI assistant, what you expected, and what happened. If you can, include the tool name and the answer it gave. Leave out your API key, your `MCP_AUTH_TOKEN` and any demo link.
 - **Suggest an idea.** Check the [roadmap issues](https://github.com/IanWesterGitHub/airframes-mcp/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap) first. If it's already there, a 👍 helps decide what comes next; if not, open a new issue.
-- **Send a pull request.** For anything bigger than a small fix, please open an issue first so we can agree the approach before you spend time on it.
+- **Send a pull request.** PRs are fine for simple changes. However, for anything bigger than a small fix, please open an issue first so we can agree the approach before you spend time on it.
 
 ## Ground rules
 
