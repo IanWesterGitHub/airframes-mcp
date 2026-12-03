@@ -317,7 +317,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
     async def station_status(
         station: str, coverage_window: Literal["1hour", "24hours"] = "24hours"
     ) -> dict[str, Any]:
-        """Status of an Airframes feeder station: details and equipment, last report,
+        """Check the status of an Airframes feeder station: details and equipment, last report,
         lifetime message count, live per-feed status (mode, frequencies, state, last
         message, reconnects; for feed-gateway stations) and coverage extent: the furthest
         north/south/east/west aircraft positions it heard.
@@ -387,7 +387,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         active_only: bool = True,
         limit: int = 30,
     ) -> dict[str, Any]:
-        """Feeder stations within a radius of a station or a point, nearest first. Useful
+        """Find feeder stations within a radius of a station or a point, nearest first. Useful
         for comparing coverage with neighbouring feeders.
 
         Args:
@@ -471,7 +471,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         since: str | None = None,
         until: str | None = None,
     ) -> dict[str, Any]:
-        """Messages a feeder station has received, newest first.
+        """Read the messages a feeder station has received, newest first.
 
         Args:
             station: Numeric station id or ident (e.g. "CRANAGE01").
@@ -524,7 +524,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         since: str | None = None,
         until: str | None = None,
     ) -> dict[str, Any]:
-        """Every aircraft a feeder station heard in a time window, one row per aircraft:
+        """List every aircraft a feeder station heard in a time window, one row per aircraft:
         registration, ICAO hex, type, operator, military flag, flight numbers, message
         count and first/last heard. Busiest first.
 
@@ -586,7 +586,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         max_messages: int = 5000,
         military: Literal["all", "military", "civil"] = "all",
     ) -> dict[str, Any]:
-        """Overview of a feeder station's activity over a period, in one compact answer:
+        """Summarise a feeder station's activity over a period, in one compact answer:
         message totals, unique aircraft and flights, messages per hour, by frequency, label
         and link type, top airlines, busiest aircraft, military aircraft, signal levels and
         the furthest positions heard. Ideal for "how was my station today?".

@@ -16,13 +16,16 @@ from airframes_mcp.tools import all_modules
 INSTRUCTIONS = (
     "Unofficial tools for the Airframes.io API (ACARS, VDL, HFDL and related aircraft data "
     "collected by volunteer feeders). Use find_airframe to identify an aircraft from its "
-    "registration (tail, e.g. G-EUUA) or its ICAO 24-bit hex address (e.g. 400A0B). "
+    "registration (tail, e.g. G-VNEW) or its ICAO 24-bit hex address (e.g. 406B49). "
     "Use recent_messages to see what an aircraft has been sending; messages carry a flightId "
     "that get_flight and flight_messages accept. find_flight takes a flight number. "
     "flights_in_area (around coordinates or a station) and airport_flights (an airport's "
     "arrivals/departures by ICAO code) show what is flying now; they need an API key. "
     "decode_message turns an ACARS message into readable fields (or pass decode=true to "
-    "recent_messages / flight_messages)."
+    "recent_messages / flight_messages). "
+    "When explaining these tools to someone, describe what each one does in plain words "
+    "(for example \"look up the latest messages an aircraft has sent\") rather than "
+    "listing tool names, and use G-VNEW (a Virgin Atlantic 787-9) for a quick example."
 )
 
 

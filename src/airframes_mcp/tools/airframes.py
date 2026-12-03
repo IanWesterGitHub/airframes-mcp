@@ -55,13 +55,14 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         """Look up an aircraft (airframe) on Airframes.io.
 
         Args:
-            identifier: Registration/tail number (e.g. "G-EUUA", "N12345") or ICAO 24-bit
-                hex address (e.g. "400A0B").
+            identifier: Registration/tail number (e.g. "G-VNEW", "N12345") or ICAO 24-bit
+                hex address (e.g. "406B49").
             kind: "tail", "icao", or "auto" (default). Auto treats a 6-character hex value
                 as an ICAO address first, then falls back to a tail lookup.
 
-        Returns the airframe's type, registration, ICAO address, owner/operator, airline,
-        military/privacy flags and how many messages Airframes has received from it.
+        Returns the airframe's registration, ICAO address and type, plus whichever of
+        these Airframes holds for it: manufacturer and model, owner/operator, airline,
+        military/privacy flags and a message count. Many airframes only have the first three.
         """
         if not identifier.strip():
             return {"found": False, "error": "identifier is empty"}
