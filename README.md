@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/ci.yml) [![Daily live API check](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/live.yml/badge.svg)](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/live.yml)
 
-This is an **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airframes.io](https://airframes.io) API. It lets you use an AI assistant such as Claude, ChatGPT and Grok, to look up aircraft and ACARS data that Airframes feeders collect using natural language (e.g. "Find flight BA117 and show me its route and latest position, then show me it's latest messages and decode them".)
+This is an **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airframes.io](https://airframes.io) API. It lets you use an AI assistant such as Claude, ChatGPT or Grok to look up, in plain English, the aircraft and ACARS data that Airframes feeders collect. For example: "Find flight BA117 and show me its route and latest position, then show me its latest messages and decode them."
 
-> **Status: early, read-only.** The Airframes API is still pre-release, so its endpoints may change. We scan for changes to the API daily and adjust the repo accordingly, but this project has no connection to Airframes.io and is not endorsed by it.
+> **Status: early, read-only.** The Airframes API is still pre-release, so its endpoints may change. We check the API for changes daily ([Live API checks](#live-api-checks)) and update the server when it changes. This project has no connection to Airframes.io and is not endorsed by it.
 
 > **Try it now:** get a free 24-hour demo link at **[airframes.trybyte.dev](https://airframes.trybyte.dev)** and add it to Claude, ChatGPT or Grok in two minutes. No sign-up or install is needed for the demo. [How the demo works](docs/demo.md).
 
@@ -54,7 +54,7 @@ Aircraft results flag `military`, and `pia`/`ladd` for aircraft in the FAA priva
 
 Everything else (aircraft lookups, messages and searches, flight details, tracks and routes, stations and alerts) works the same either way. When a feature does need a key and you've not supplied one, the tool says so clearly instead of failing.
 
-Please note that Airframes' API (on which this repo depends) is pre-release and its documentation says a key IS required, so keyless access could end at any time. Keys are requested on the [Airframes.io](https://airframes.io) website, so it's worth getting one anyway for future proofing. See below...
+Please note that Airframes' API (on which this repo depends) is pre-release and its documentation says a key IS required, so keyless access could end at any time. Keys are requested on the [Airframes.io](https://airframes.io) website, so it's worth getting one anyway to future-proof your setup (see below).
 
 ## What you need to run the MCP server
 
@@ -92,7 +92,7 @@ For extra protection on a LAN, set `MCP_ALLOWED_HOSTS` to the names and addresse
 
 ### Exposing it to the internet (optional)
 
-To use the tools without you needing to be sat at a computer at home, the server needs a public HTTPS address, for example through a Cloudflare Tunnel. **Protect it first.** First, create a long random `MCP_AUTH_TOKEN` (32+ characters). Add this to your compose file:
+To use the tools without you needing to be sat at a computer at home, the server needs a public HTTPS address, for example through a Cloudflare Tunnel. **Protect it first.** First, create a long random `MCP_AUTH_TOKEN` (32+ characters) and add it to your compose file. Your AI app then sends the token with every request, in a header or on the end of the URL (ChatGPT and Grok need the URL form); [the client guide](docs/clients.md) shows how for each app.
 
 ```yaml
     environment:
@@ -121,33 +121,29 @@ AIRFRAMES_API_KEY=af_... MCP_TRANSPORT=http airframes-mcp  # HTTP on :8000/mcp
 |----------|---------|---------|
 | `AIRFRAMES_API_KEY` | – | Your Airframes API key (optional, see [Do I need an Airframes API key?](#do-i-need-an-airframes-api-key)) |
 | `AIRFRAMES_API_URL` | `https://api.airframes.io` | API base URL |
-| `MCP_TRANSPORT` | `stdio` | `stdio` or `http` |
+| `MCP_TRANSPORT` | `stdio` | How AI apps talk to the server. `http`: the server runs as a long-lived service and apps connect to `http://<host>:<port>/mcp` over the network (needed for custom connectors, ChatGPT, Grok, and for the Docker compose setup above). `stdio`: the AI app starts the server itself on the same computer and talks to it directly, with no network port (for example Claude Desktop launching it via `docker run -i` or the Python command) |
 | `MCP_HOST` / `MCP_PORT` | `0.0.0.0` / `8000` | HTTP bind address |
 | `MCP_AUTH_TOKEN` | – | If set, HTTP requests must send the token as `X-API-Key`, `X-Auth-Token`, `Authorization: Bearer` or `?token=` on the URL (for internet-exposed instances) |
 | `MCP_ALLOWED_HOSTS` | – | Comma-separated names/addresses clients use to reach the server, e.g. `nas.local:*`. When set, requests addressed to any other name are refused (protection against DNS rebinding) |
 | `AIRFRAMES_MAX_REQUESTS_PER_MINUTE` / `AIRFRAMES_MAX_REQUESTS_PER_HOUR` | – | Ceilings on requests this server makes to Airframes; over them, tools answer "busy" instead of calling the API |
 | `AIRFRAMES_MAX_PAGES` | – | Caps API pages fetched per search (bounds the cost of very large searches) |
-| `MCP_DEMO_SECRET` | – | Public demo mode (see [#38](https://github.com/IanWesterGitHub/airframes-mcp/issues/38)): accept only signed, self-expiring demo tokens made with this secret (32+ characters), with the quotas below. `scripts/demo_token.py` mints tokens by hand |
-| `DEMO_CALLS_PER_TOKEN` / `DEMO_CALLS_PER_HOUR` / `DEMO_CALLS_PER_DAY` | 100 / 300 / 2000 | Demo mode tool-call quotas: per token, and across all tokens |
-| `DEMO_DENY_JTI` | – | Demo mode: comma-separated token ids to revoke |
+
+<details>
+<summary>Settings for running a public demo (you won't need these for your own server)</summary>
+
+These power the free demo at [airframes.trybyte.dev](https://airframes.trybyte.dev). Setting `MCP_DEMO_SECRET` switches the server into demo mode, where it accepts only signed, self-expiring demo links and `MCP_AUTH_TOKEN` is ignored.
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `MCP_DEMO_SECRET` | – | Secret (32+ characters) used to sign and check demo links. `scripts/demo_token.py` makes a link by hand |
+| `DEMO_CALLS_PER_TOKEN` / `DEMO_CALLS_PER_HOUR` / `DEMO_CALLS_PER_DAY` | 100 / 300 / 2000 | Tool-call limits: per link, and across all links |
+| `DEMO_DENY_JTI` | – | Comma-separated link ids to revoke |
+
+</details>
 
 ## Updating
 
-Redeploy the stack with "pull" (in Dockhand or Portainer, or `docker compose pull && docker compose up -d`). When a new version adds or changes tools:
-- **Custom connector** (claude.ai, phone, Desktop): start a **new chat**. Existing chats keep the tool list they started with.
-- **Claude Desktop config file** (stdio / `mcp-remote`): quit Claude Desktop completely (⌘Q) and reopen it.
-
-## Development
-
-```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
-pytest
-```
-
-The tests mock the Airframes API, so you don't need a key to run them.
-
-Tools are grouped by topic in `src/airframes_mcp/tools/` (`airframes.py`, `messages.py`, `flights.py`, `stations.py`, `alerts.py`). Each file has a `register(mcp, api)` function. To add a group, create a new file and list it in `tools/__init__.py`. On every push, GitHub Actions runs the tests, then builds and publishes the multi-arch image to GHCR.
+Pull the latest image and redeploy (in Dockhand or Portainer, redeploy the stack with "pull image" ticked; on the command line, `docker compose pull && docker compose up -d`). Then start a **new chat** in your AI app, because existing chats keep the tool list they started with. If the app still shows the old tools, disconnect and reconnect the connector, or restart the app.
 
 ## Roadmap
 
@@ -157,9 +153,8 @@ The roadmap lives in GitHub Issues: **[open issues labelled `roadmap`](https://g
 - [#35](https://github.com/IanWesterGitHub/airframes-mcp/issues/35) Daily station digest: what did my station hear?
 - [#36](https://github.com/IanWesterGitHub/airframes-mcp/issues/36) Aircraft flight history
 - [#37](https://github.com/IanWesterGitHub/airframes-mcp/issues/37) More position report formats
-- [#38](https://github.com/IanWesterGitHub/airframes-mcp/issues/38) Public demo endpoint with 24-hour trial tokens (next up)
 
-Ideas, bug reports and pull requests are welcome: please [open an issue](https://github.com/IanWesterGitHub/airframes-mcp/issues/new). A 👍 on an existing roadmap issue helps decide what comes next. Requests that are already on the roadmap are closed as duplicates of the roadmap issue, so follow that one for progress.
+Ideas, bug reports and pull requests are welcome: please [open an issue](https://github.com/IanWesterGitHub/airframes-mcp/issues/new). If you'd like to work on the code, see [CONTRIBUTING.md](CONTRIBUTING.md). A 👍 on an existing roadmap issue helps decide what comes next. Requests that are already on the roadmap are closed as duplicates of the roadmap issue, so follow that one for progress.
 
 ## Live API checks
 
@@ -167,6 +162,8 @@ Every day at 05:23 UTC, a scheduled GitHub Actions job (`.github/workflows/live.
 
 1. **Spec check** (`scripts/check_spec.py`): compares Airframes' published OpenAPI spec with the list of endpoints, parameters and fields this server relies on, and fails if any have gone. Additions are reported for information.
 2. **Live tests** (`tests/live/`): about 15 real calls checking response shapes, filters (`until`, `exclude_labels`, `before_id`, text search), that the position decoders still match current traffic, and that `find_flight` and the station tools work end to end.
+
+If either fails, the job opens an `api-change` issue (or comments on the existing one) and closes it automatically once the checks pass again.
 
 ## Credits
 
