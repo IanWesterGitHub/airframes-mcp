@@ -34,6 +34,7 @@ from urllib.parse import parse_qs
 from airframes_mcp.auth import ASGIApp, Receive, Scope, Send, _respond
 
 PREFIX = "afd1"
+DEMO_PAGE_URL = "https://airframes.trybyte.dev"
 SELF_HOST_URL = "https://github.com/IanWesterGitHub/airframes-mcp"
 MAX_BODY = 1_000_000
 
@@ -146,8 +147,8 @@ class DemoUsage:
         used = self.per_token.get(tok.jti, [0, tok.exp])[0]
         if used + calls > limits.per_token:
             return (f"This demo token has used all {limits.per_token} of its tool calls. "
-                    f"Get a fresh demo URL tomorrow, or self-host airframes-mcp for unlimited use: "
-                    f"{SELF_HOST_URL}")
+                    f"Get a fresh demo URL at {DEMO_PAGE_URL}, or self-host airframes-mcp for "
+                    f"unlimited use: {SELF_HOST_URL}")
         if len(self.hour) + calls > limits.per_hour or self.day_calls + calls > limits.per_day:
             return ("The airframes-mcp demo is busy right now (its shared hourly/daily limit is "
                     f"reached). Please try again later, or self-host for unlimited use: {SELF_HOST_URL}")
@@ -160,10 +161,25 @@ class DemoUsage:
         return max(0, limits.per_token - self.per_token.get(tok.jti, [0])[0])
 
 
-def _tool_calls(body: Any) -> list[Any]:
-    """Ids of the tools/call requests in a JSON-RPC message or batch."""
+_TOOL_NAME = re.compile(r"^[a-z_]{1,40}$")
+
+
+def _tool_calls(body: Any) -> list[tuple[Any, str]]:
+    """(id, tool name) of each tools/call request in a JSON-RPC message or batch."""
     msgs = body if isinstance(body, list) else [body]
-    return [m.get("id") for m in msgs if isinstance(m, dict) and m.get("method") == "tools/call"]
+    out = []
+    for m in msgs:
+        if isinstance(m, dict) and m.get("method") == "tools/call":
+            params = m.get("params") if isinstance(m.get("params"), dict) else {}
+            name = params.get("name")
+            out.append((m.get("id"), name if isinstance(name, str) and _TOOL_NAME.match(name) else "other"))
+    return out
+
+
+def _usage_log(event: str) -> None:
+    """One line per demo event, for the daily usage report. Never includes the token or any
+    identifier for it: only what happened (a new link's first call, a tool name, a refusal)."""
+    print(f"DEMO {event}", flush=True)
 
 
 class DemoTokenMiddleware:
@@ -212,12 +228,17 @@ class DemoTokenMiddleware:
                 return
         body = b"".join(chunks)
         try:
-            ids = _tool_calls(json.loads(body)) if body else []
+            calls = _tool_calls(json.loads(body)) if body else []
         except ValueError:
-            ids = []
+            calls = []
+        ids = [i for i, _ in calls]
         if ids:
+            first_use = tok.jti not in self.usage.per_token
             refusal = self.usage.check_and_count(tok, len(ids), self.limits)
             if refusal:
+                reason = "token-limit" if refusal.startswith("This demo token") else "busy"
+                for _ in ids:
+                    _usage_log(f"refused reason={reason}")
                 # A tool result flagged isError (not a protocol error), so the AI app relays
                 # the message to the user instead of treating it as a crash.
                 # The 2026-07-28 protocol requires resultType on results; older ones don't
@@ -229,6 +250,10 @@ class DemoTokenMiddleware:
                 errors = [{"jsonrpc": "2.0", "id": i, "result": result} for i in ids]
                 await _respond(send, 200, errors if len(errors) > 1 else errors[0])
                 return
+            if first_use:
+                _usage_log("new-link")
+            for _, name in calls:
+                _usage_log(f"call tool={name}")
 
         replayed = False
 
