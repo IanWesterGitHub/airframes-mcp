@@ -83,7 +83,7 @@ When a link runs out or expires, your AI assistant will tell you. Get a fresh li
 | What you see | What to do |
 |---|---|
 | "This demo URL is missing, invalid or has expired" | The link is more than 24 hours old, or wasn't pasted in full. Get a new one. |
-| "This demo token has used all 100 of its tool calls" | Get a new link from the demo page, or [run your own copy](#want-more) for unlimited use. |
+| "This demo token has used all 100 of its tool calls" | Get a new link from the demo page, or [run your own copy](../README.md#run-it-with-docker-recommended) for unlimited use. |
 | "The airframes-mcp demo is busy right now" | The shared hourly or daily limit has been reached. Try again later. |
 | The assistant doesn't use the tools | Check the connector is switched on in that chat, and start a new chat after adding it. |
 | The assistant describes old or missing features | Some apps keep their own copy of a server's tool list. Disconnect and reconnect the connector, then start a new chat. |
