@@ -92,7 +92,15 @@ For extra protection on a LAN, set `MCP_ALLOWED_HOSTS` to the names and addresse
 
 ### Exposing it to the internet (optional)
 
-To use the tools without you needing to be sat at a computer at home, the server needs a public HTTPS address, for example through a Cloudflare Tunnel. **Protect it first.** First, create a long random `MCP_AUTH_TOKEN` (32+ characters) and add it to your compose file. Your AI app then sends the token with every request, in a header or on the end of the URL (ChatGPT and Grok need the URL form); [the client guide](docs/clients.md) shows how for each app.
+To use the tools without you needing to be sat at a computer at home, the server needs a public HTTPS address, for example through a Cloudflare Tunnel. **Protect it first** with a secret token, so only you (and anyone you give it to) can use it.
+
+**1. Create a token.** Make a long random string, at least 32 characters, using **letters and numbers only** (symbols can break when the token goes on the end of a URL). Either generate one with your password manager (1Password, Bitwarden, Apple Passwords and so on; set it to 48 characters with symbols turned off) and save it there, or run this on any Mac or Linux machine:
+
+```bash
+openssl rand -base64 36 | tr -d '/+=' | cut -c1-48
+```
+
+**2. Add it to the server.** Put the token in the stack's environment (`.env`) as `MCP_AUTH_TOKEN=...` and add it to your compose file:
 
 ```yaml
     environment:
@@ -101,7 +109,11 @@ To use the tools without you needing to be sat at a computer at home, the server
       MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN}
 ```
 
-Then put your server behind HTTPS. **[Step-by-step guide: Cloudflare Tunnel](docs/remote-access-cloudflare-tunnel.md)**. Anyone who has the token can use your Airframes API key's quota, so keep it private. Leave `MCP_AUTH_TOKEN` unset for LAN-only instances.
+Your AI app then sends the token with every request, in a header or on the end of the URL (ChatGPT and Grok need the URL form); [the client guide](docs/clients.md) shows how for each app.
+
+**3. Put your server behind HTTPS.** **[Step-by-step guide: Cloudflare Tunnel](docs/remote-access-cloudflare-tunnel.md)**.
+
+Anyone who has the token can use your server and your Airframes API key's quota, so keep it private, and change it if it ever leaks. Leave `MCP_AUTH_TOKEN` unset for LAN-only instances.
 
 ### Connecting your AI assistant
 
