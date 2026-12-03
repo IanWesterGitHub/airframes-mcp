@@ -16,6 +16,9 @@ These keep the project safe to run and fair to Airframes.io:
 - **Privacy first.** Station tools show only the position Airframes itself publishes. Never return IP addresses, raw GeoIP or user location fields, or owner details.
 - **Go easy on the API.** It's a volunteer-run, pre-release service. Avoid designs that fetch lots of pages for one answer; existing tools cap paging for this reason.
 - **No secrets in the repo.** Tests use made-up keys and tokens.
+- **Clear tool descriptions.** AI assistants choose tools by reading their descriptions, so start each one with a plain-English verb ("Look up…", "Show…") and say what the tool returns.
+
+By contributing, you agree that your work is released under the project's [MIT licence](LICENSE).
 
 ## Making a change
 
@@ -37,17 +40,3 @@ If you change how the server calls the Airframes API, it's worth running the liv
 ```bash
 AIRFRAMES_LIVE=1 pytest -m live tests/live -v
 ```
-
-## Writing tools
-
-AI assistants choose tools from their descriptions, so the description matters as much as the code:
-
-- Start with a plain-English verb that says what the tool does ("Look up…", "Show…", "Find…").
-- Say what it returns, and give an example of the input (for example `G-VNEW`).
-- When something can't be done (no API key, nothing found), return a clear explanation rather than an error.
-
-## What happens next
-
-When you open a pull request, GitHub Actions runs the tests automatically. Once it's reviewed and merged, a new Docker image is built and published, and people pick it up the next time they update.
-
-By contributing, you agree that your work is released under the project's [MIT licence](LICENSE).
