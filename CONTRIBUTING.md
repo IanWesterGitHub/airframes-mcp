@@ -1,25 +1,53 @@
 # Contributing to airframes-mcp
 
-Ideas, bug reports and pull requests are welcome. For anything bigger than a small fix, please [open an issue](https://github.com/IanWesterGitHub/airframes-mcp/issues/new) first so we can agree the approach.
+Thanks for your interest. airframes-mcp is a small, unofficial, community project that lets AI assistants look up Airframes.io data. Help of any size is welcome, from a typo fix to a new tool.
 
-## Running the tests
+## Ways to help
+
+- **Report a bug.** [Open an issue](https://github.com/IanWesterGitHub/airframes-mcp/issues/new) and say what you asked your AI assistant, what you expected, and what happened. If you can, include the tool name and the answer it gave. Leave out your API key, your `MCP_AUTH_TOKEN` and any demo link.
+- **Suggest an idea.** Check the [roadmap issues](https://github.com/IanWesterGitHub/airframes-mcp/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap) first. If it's already there, a 👍 helps decide what comes next; if not, open a new issue.
+- **Send a pull request.** For anything bigger than a small fix, please open an issue first so we can agree the approach before you spend time on it.
+
+## Ground rules
+
+These keep the project safe to run and fair to Airframes.io:
+
+- **Read-only.** Tools only look things up. Nothing should write to Airframes or act on anyone's behalf.
+- **Privacy first.** Station tools show only the position Airframes itself publishes. Never return IP addresses, raw GeoIP or user location fields, or owner details.
+- **Go easy on the API.** It's a volunteer-run, pre-release service. Avoid designs that fetch lots of pages for one answer; existing tools cap paging for this reason.
+- **No secrets in the repo.** Tests use made-up keys and tokens.
+
+## Making a change
+
+You'll need Python 3.11 or later. To try your change and run the tests:
 
 ```bash
+git clone https://github.com/IanWesterGitHub/airframes-mcp && cd airframes-mcp
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 pytest
 ```
 
-The tests mock the Airframes API, so you don't need a key to run them. The live checks against the real API are separate: `AIRFRAMES_LIVE=1 pytest -m live tests/live -v` (uses `AIRFRAMES_API_KEY` if set).
+The tests use mocked Airframes responses, so you don't need an API key or a network connection. Please add or update tests for anything you change.
 
-Message decoding needs Node.js 18+ and the bundled decoder: `npm ci --prefix decoder`.
+To try the server with your AI assistant while you work, run `MCP_TRANSPORT=http airframes-mcp` and connect to `http://localhost:8000/mcp` as described in [the client guide](docs/clients.md). Message decoding also needs Node.js 18+ and `npm ci --prefix decoder`; everything else works without it.
 
-## How the code is organised
+If you change how the server calls the Airframes API, it's worth running the live checks against the real API too (they use `AIRFRAMES_API_KEY` if set):
 
-Tools are grouped by topic in `src/airframes_mcp/tools/` (`airframes.py`, `messages.py`, `flights.py`, `live.py`, `stations.py`, `alerts.py`, `decode.py`). Each file has a `register(mcp, api)` function. To add a group, create a new file and list it in `tools/__init__.py`.
+```bash
+AIRFRAMES_LIVE=1 pytest -m live tests/live -v
+```
 
-Each tool's docstring is what AI apps see as its description, so start it with a plain-English verb ("Look up…", "Show…") and say what it returns.
+## Writing tools
 
-## What happens when you push
+AI assistants choose tools from their descriptions, so the description matters as much as the code:
 
-GitHub Actions runs the tests on Python 3.11 and 3.13, then builds the multi-arch Docker image (amd64 and arm64) and publishes it to GHCR. A separate daily job checks the real Airframes API for changes (see [Live API checks](README.md#live-api-checks)).
+- Start with a plain-English verb that says what the tool does ("Look up…", "Show…", "Find…").
+- Say what it returns, and give an example of the input (for example `G-VNEW`).
+- When something can't be done (no API key, nothing found), return a clear explanation rather than an error.
+
+## What happens next
+
+When you open a pull request, GitHub Actions runs the tests automatically. Once it's reviewed and merged, a new Docker image is built and published, and people pick it up the next time they update.
+
+By contributing, you agree that your work is released under the project's [MIT licence](LICENSE).
