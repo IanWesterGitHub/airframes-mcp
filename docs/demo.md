@@ -43,7 +43,13 @@ Connectors added on the web also appear in the Claude desktop and phone apps.
 
 ### Other MCP clients
 
-Any client that supports remote MCP over Streamable HTTP will work. Use the link as the URL, or use `https://airframes.trybyte.dev/mcp` and send the token (the part after `token=`) as an `X-API-Key` header or an `Authorization: Bearer` header.
+The demo works with most AI apps and developer tools that let you add your own **remote MCP server** (sometimes called a connector, custom app or integration). In the app's settings, look for support for remote MCP over **Streamable HTTP**. Examples include VS Code with GitHub Copilot (agent mode), Cursor, Claude Code and Gemini CLI.
+
+1. Add a new remote (HTTP) MCP server and name it `Airframes demo`.
+2. Paste your link as the URL.
+3. Choose no sign-in (no OAuth). If the app asks for a header instead, use `https://airframes.trybyte.dev/mcp` as the URL and send the code after `token=` as an `X-API-Key` or `Authorization: Bearer` header.
+
+It won't work in apps that only run **local** MCP servers on your own computer, apps that insist on an OAuth sign-in, or apps with no option to add your own server.
 
 More detail on each app is in [the client guide](clients.md).
 
