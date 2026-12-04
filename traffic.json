@@ -55,6 +55,10 @@
   "2026-12-01": {
    "count": 3,
    "uniques": 1
+  },
+  "2026-12-02": {
+   "count": 47,
+   "uniques": 7
   }
  },
  "clones_daily": {
@@ -113,30 +117,82 @@
   "2026-12-01": {
    "count": 77,
    "uniques": 2
+  },
+  "2026-12-02": {
+   "count": 105,
+   "uniques": 27
   }
  },
  "last_14_days": {
-  "views": 3,
-  "view_uniques": 1,
-  "clones": 77,
-  "clone_uniques": 2,
-  "referrers": [],
+  "views": 50,
+  "view_uniques": 7,
+  "clones": 182,
+  "clone_uniques": 28,
+  "referrers": [
+   {
+    "referrer": "github.com",
+    "count": 1,
+    "uniques": 1
+   }
+  ],
   "pages": [
    {
-    "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/remote-access-cloudflare-tunnel.md",
-    "title": "/blob/main/docs/remote-access-cloudflare-tunnel.md",
-    "count": 1,
+    "path": "/IanWesterGitHub/airframes-mcp/blob/main/README.md",
+    "title": "/blob/main/README.md",
+    "count": 8,
     "uniques": 1
    },
    {
     "path": "/IanWesterGitHub/airframes-mcp/issues",
     "title": "/issues",
+    "count": 8,
+    "uniques": 1
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/clients.md",
+    "title": "/blob/main/docs/clients.md",
+    "count": 3,
+    "uniques": 1
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/issues/10",
+    "title": "/issues/10",
+    "count": 2,
+    "uniques": 2
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/blob/main/compose.yaml",
+    "title": "/blob/main/compose.yaml",
+    "count": 2,
+    "uniques": 1
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/remote-access-cloudflare-tunnel.md",
+    "title": "/blob/main/docs/remote-access-cloudflare-tunnel.md",
+    "count": 2,
+    "uniques": 1
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp",
+    "title": "Overview",
     "count": 1,
     "uniques": 1
    },
    {
-    "path": "/IanWesterGitHub/airframes-mcp/issues/19",
-    "title": "/issues/19",
+    "path": "/IanWesterGitHub/airframes-mcp/actions/workflows/ci.yml",
+    "title": "/actions/workflows/ci.yml",
+    "count": 1,
+    "uniques": 1
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/actions/workflows/live.yml",
+    "title": "/actions/workflows/live.yml",
+    "count": 1,
+    "uniques": 1
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/blob/main/Dockerfile",
+    "title": "/blob/main/Dockerfile",
     "count": 1,
     "uniques": 1
    }
@@ -154,8 +210,14 @@
    "stars": 0,
    "forks": 0,
    "watchers": 0
+  },
+  "2026-12-04": {
+   "image_downloads_total": 89,
+   "stars": 0,
+   "forks": 0,
+   "watchers": 0
   }
  },
- "updated_at": "2026-12-03T05:23:23Z",
+ "updated_at": "2026-12-04T05:23:22Z",
  "notes": "views_daily/clones_daily are per UTC day from GitHub (kept here beyond GitHub's 14 days); last_14_days referrers/pages are GitHub's rolling 14-day totals; image_downloads_total is the package page's all-time count and includes the maintainer's own pulls."
 }
