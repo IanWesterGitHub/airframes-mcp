@@ -141,6 +141,8 @@ Message decoding also needs Node.js 18+ and Airframes' decoder, which the Docker
 | `MCP_ALLOWED_HOSTS` | – | Comma-separated names/addresses clients use to reach the server, e.g. `nas.local:*`. When set, requests addressed to any other name are refused (protection against DNS rebinding) |
 | `AIRFRAMES_MAX_REQUESTS_PER_MINUTE` / `AIRFRAMES_MAX_REQUESTS_PER_HOUR` | – | Ceilings on requests this server makes to Airframes; over them, tools answer "busy" instead of calling the API |
 | `AIRFRAMES_MAX_PAGES` | – | Caps API pages fetched per search (bounds the cost of very large searches) |
+| `BUSY_ALERT_WEBHOOK` | – | A Discord or Slack webhook URL. The server posts a short message there when it starts turning requests away (a request cap is reached, or Airframes rate-limits it). No tokens or questions are ever included |
+| `BUSY_ALERT_NAME` / `BUSY_ALERT_COOLDOWN_MIN` | `airframes-mcp` / 30 | Name used in busy alerts, and the minimum minutes between alerts of the same kind |
 
 <details>
 <summary>Settings for running a public demo (you won't need these for your own server)</summary>

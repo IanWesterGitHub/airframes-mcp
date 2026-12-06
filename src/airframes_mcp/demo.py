@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qs
 
+from airframes_mcp import notify
 from airframes_mcp.auth import ASGIApp, Receive, Scope, Send, _respond
 
 PREFIX = "afd1"
@@ -150,6 +151,12 @@ class DemoUsage:
                     f"Get a fresh demo URL at {DEMO_PAGE_URL}, or self-host airframes-mcp for "
                     f"unlimited use: {SELF_HOST_URL}")
         if len(self.hour) + calls > limits.per_hour or self.day_calls + calls > limits.per_day:
+            if len(self.hour) + calls > limits.per_hour:
+                notify.busy("demo-hour", f"the demo's shared hourly limit ({limits.per_hour} tool calls) "
+                            "has been reached, so new questions are being turned away")
+            else:
+                notify.busy("demo-day", f"the demo's shared daily limit ({limits.per_day} tool calls) "
+                            "has been reached, so new questions are being turned away")
             return ("The airframes-mcp demo is busy right now (its shared hourly/daily limit is "
                     f"reached). Please try again later, or self-host for unlimited use: {SELF_HOST_URL}")
         self.per_token[tok.jti] = [used + calls, tok.exp]

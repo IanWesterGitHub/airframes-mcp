@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 import httpx
 
-from airframes_mcp import __version__
+from airframes_mcp import __version__, notify
 
 DEFAULT_BASE_URL = "https://api.airframes.io"
 MAX_RETRY_WAIT_S = 20
@@ -79,6 +79,8 @@ class AirframesClient:
         last_minute = sum(1 for t in self._sent if t > now - 60)
         if (self.max_per_minute and last_minute >= self.max_per_minute) or \
                 (self.max_per_hour and len(self._sent) >= self.max_per_hour):
+            notify.busy("requests-cap", "it has reached its own cap on requests to Airframes "
+                        f"({self.max_per_minute or '-'} a minute, {self.max_per_hour or '-'} an hour)")
             raise AirframesError(
                 "This server is busy (it has reached its limit on requests to Airframes). "
                 "Try again in a few minutes, or ask for less data at once.")
@@ -117,6 +119,7 @@ class AirframesClient:
             hint = "Check AIRFRAMES_API_KEY." if self.api_key else "Set AIRFRAMES_API_KEY (get one from your account on the Airframes.io website)."
             raise AirframesError(f"Airframes API rejected the request (401). {hint}")
         if resp.status_code == 429:
+            notify.busy("airframes-429", "the Airframes API rate-limited it (HTTP 429)")
             wait = resp.headers.get("Retry-After")
             raise AirframesError(
                 "Airframes API rate limit reached." + (f" Retry after {wait} seconds." if wait else "")
