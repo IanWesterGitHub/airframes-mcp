@@ -63,6 +63,10 @@
   "2026-12-03": {
    "count": 85,
    "uniques": 6
+  },
+  "2026-12-04": {
+   "count": 8,
+   "uniques": 2
   }
  },
  "clones_daily": {
@@ -129,38 +133,42 @@
   "2026-12-03": {
    "count": 221,
    "uniques": 76
+  },
+  "2026-12-04": {
+   "count": 122,
+   "uniques": 53
   }
  },
  "last_14_days": {
-  "views": 135,
-  "view_uniques": 12,
-  "clones": 403,
-  "clone_uniques": 100,
+  "views": 143,
+  "view_uniques": 13,
+  "clones": 525,
+  "clone_uniques": 147,
   "referrers": [
    {
     "referrer": "github.com",
-    "count": 3,
-    "uniques": 1
+    "count": 4,
+    "uniques": 2
    }
   ],
   "pages": [
+   {
+    "path": "/IanWesterGitHub/airframes-mcp",
+    "title": "Overview",
+    "count": 10,
+    "uniques": 3
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/issues",
+    "title": "/issues",
+    "count": 10,
+    "uniques": 2
+   },
    {
     "path": "/IanWesterGitHub/airframes-mcp/blob/main/README.md",
     "title": "/blob/main/README.md",
     "count": 10,
     "uniques": 1
-   },
-   {
-    "path": "/IanWesterGitHub/airframes-mcp/issues",
-    "title": "/issues",
-    "count": 9,
-    "uniques": 1
-   },
-   {
-    "path": "/IanWesterGitHub/airframes-mcp",
-    "title": "Overview",
-    "count": 8,
-    "uniques": 2
    },
    {
     "path": "/IanWesterGitHub/airframes-mcp/pull/43/changes",
@@ -193,16 +201,16 @@
     "uniques": 1
    },
    {
+    "path": "/IanWesterGitHub/airframes-mcp/issues/10",
+    "title": "/issues/10",
+    "count": 3,
+    "uniques": 3
+   },
+   {
     "path": "/IanWesterGitHub/airframes-mcp/pull/41",
     "title": "/pull/41",
     "count": 3,
     "uniques": 2
-   },
-   {
-    "path": "/IanWesterGitHub/airframes-mcp/blob/30f2627ed5268c44d01784b6b8524441761dde2a/README.md",
-    "title": "/blob/30f2627ed5268c44d01784b6b8524441761dde2a/README.md",
-    "count": 3,
-    "uniques": 1
    }
   ]
  },
@@ -230,8 +238,14 @@
    "stars": 0,
    "forks": 0,
    "watchers": 0
+  },
+  "2026-12-06": {
+   "image_downloads_total": 92,
+   "stars": 0,
+   "forks": 0,
+   "watchers": 0
   }
  },
- "updated_at": "2026-12-05T05:23:19Z",
+ "updated_at": "2026-12-06T05:23:20Z",
  "notes": "views_daily/clones_daily are per UTC day from GitHub (kept here beyond GitHub's 14 days); last_14_days referrers/pages are GitHub's rolling 14-day totals; image_downloads_total is the package page's all-time count and includes the maintainer's own pulls."
 }
