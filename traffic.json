@@ -67,6 +67,14 @@
   "2026-12-04": {
    "count": 8,
    "uniques": 2
+  },
+  "2026-12-05": {
+   "count": 1,
+   "uniques": 1
+  },
+  "2026-12-06": {
+   "count": 55,
+   "uniques": 34
   }
  },
  "clones_daily": {
@@ -137,17 +145,30 @@
   "2026-12-04": {
    "count": 122,
    "uniques": 53
+  },
+  "2026-12-05": {
+   "count": 34,
+   "uniques": 20
+  },
+  "2026-12-06": {
+   "count": 33,
+   "uniques": 11
   }
  },
  "last_14_days": {
-  "views": 143,
-  "view_uniques": 13,
-  "clones": 525,
-  "clone_uniques": 147,
+  "views": 199,
+  "view_uniques": 47,
+  "clones": 592,
+  "clone_uniques": 171,
   "referrers": [
    {
+    "referrer": "rtl-sdr.com",
+    "count": 25,
+    "uniques": 20
+   },
+   {
     "referrer": "github.com",
-    "count": 4,
+    "count": 5,
     "uniques": 2
    }
   ],
@@ -155,8 +176,14 @@
    {
     "path": "/IanWesterGitHub/airframes-mcp",
     "title": "Overview",
+    "count": 47,
+    "uniques": 32
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/demo.md",
+    "title": "/blob/main/docs/demo.md",
     "count": 10,
-    "uniques": 3
+    "uniques": 8
    },
    {
     "path": "/IanWesterGitHub/airframes-mcp/issues",
@@ -185,8 +212,14 @@
    {
     "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/remote-access-cloudflare-tunnel.md",
     "title": "/blob/main/docs/remote-access-cloudflare-tunnel.md",
+    "count": 6,
+    "uniques": 2
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/clients.md",
+    "title": "/blob/main/docs/clients.md",
     "count": 5,
-    "uniques": 1
+    "uniques": 2
    },
    {
     "path": "/IanWesterGitHub/airframes-mcp/pull/42",
@@ -195,22 +228,10 @@
     "uniques": 3
    },
    {
-    "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/clients.md",
-    "title": "/blob/main/docs/clients.md",
-    "count": 4,
-    "uniques": 1
-   },
-   {
     "path": "/IanWesterGitHub/airframes-mcp/issues/10",
     "title": "/issues/10",
     "count": 3,
     "uniques": 3
-   },
-   {
-    "path": "/IanWesterGitHub/airframes-mcp/pull/41",
-    "title": "/pull/41",
-    "count": 3,
-    "uniques": 2
    }
   ]
  },
@@ -244,8 +265,14 @@
    "stars": 0,
    "forks": 0,
    "watchers": 0
+  },
+  "2026-12-07": {
+   "image_downloads_total": 139,
+   "stars": 3,
+   "forks": 0,
+   "watchers": 0
   }
  },
- "updated_at": "2026-12-06T05:23:20Z",
+ "updated_at": "2026-12-07T09:43:52Z",
  "notes": "views_daily/clones_daily are per UTC day from GitHub (kept here beyond GitHub's 14 days); last_14_days referrers/pages are GitHub's rolling 14-day totals; image_downloads_total is the package page's all-time count and includes the maintainer's own pulls."
 }
