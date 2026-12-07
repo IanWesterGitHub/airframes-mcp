@@ -167,18 +167,31 @@ async def test_tools_live_traffic_with_key():
     assert {"arrivals", "departures"} <= set(apt)
 
 
+DECODE_ATTEMPTS = 5  # real POSN reports to try before calling the decoder broken
+
+
 async def test_tools_decode_real_position_report():
-    """The bundled decoder still understands a real ARINC position report from the API."""
+    """The bundled decoder still understands a real ARINC position report from the API.
+
+    Live traffic includes the odd malformed or unusual report the decoder can't read,
+    so try a few: one decoding is enough to show the decoder still works, while a real
+    format change would make them all fail.
+    """
     from airframes_mcp import decoder
     if not decoder.available()[0]:
         pytest.skip("decoder not installed")
     server = build_server(AirframesClient())
+    tried = []
     async with Client(server) as client:
         found = (await client.call_tool("search_messages", {"text": "POSN", "labels": "H1", "hours": 2,
                                                              "limit": 10})).structured_content
         msgs = [m for m in found.get("messages", []) if str(m.get("text", "")).startswith("POSN")]
         if not msgs:
             pytest.skip("no POSN reports in the last 2 hours")
-        out = (await client.call_tool("decode_message", {"message_id": msgs[0]["id"]})).structured_content
-    assert out["decoded"], out
-    assert out["description"] == "Position Report"
+        for m in msgs[:DECODE_ATTEMPTS]:
+            out = (await client.call_tool("decode_message", {"message_id": m["id"]})).structured_content
+            if out.get("decoded") and out.get("description") == "Position Report":
+                return
+            tried.append({"id": m["id"], "decoded": out.get("decoded"),
+                          "description": out.get("description"), "decodeLevel": out.get("decodeLevel")})
+    pytest.fail(f"none of {len(tried)} real POSN reports decoded as a Position Report: {tried}")
