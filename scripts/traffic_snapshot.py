@@ -16,6 +16,7 @@ import json
 import os
 import re
 import sys
+import time
 from datetime import datetime, timezone
 
 import httpx
@@ -23,12 +24,26 @@ import httpx
 REPO = os.environ.get("GITHUB_REPOSITORY", "IanWesterGitHub/airframes-mcp")
 OWNER, NAME = REPO.split("/")
 API = "https://api.github.com"
+RETRY_DELAYS = (5, 15, 30)  # seconds to wait before each retry
 
 
 def gh(client: httpx.Client, path: str):
-    r = client.get(f"{API}/repos/{REPO}{path}")
-    r.raise_for_status()
-    return r.json()
+    """GET a repo API path, retrying GitHub's occasional 5xx errors and dropped connections."""
+    url = f"{API}/repos/{REPO}{path}"
+    for attempt in range(len(RETRY_DELAYS) + 1):
+        try:
+            r = client.get(url)
+            if r.status_code < 500:
+                r.raise_for_status()
+                return r.json()
+            problem = f"HTTP {r.status_code}"
+        except httpx.TransportError as e:
+            problem = f"{type(e).__name__}: {e}"
+        if attempt < len(RETRY_DELAYS):
+            delay = RETRY_DELAYS[attempt]
+            print(f"{url}: {problem}; retrying in {delay}s", file=sys.stderr)
+            time.sleep(delay)
+    raise RuntimeError(f"{url}: {problem} after {len(RETRY_DELAYS) + 1} attempts")
 
 
 def image_downloads() -> int | None:
@@ -69,7 +84,7 @@ def main(path: str) -> None:
         clones = gh(c, "/traffic/clones")
         referrers = gh(c, "/traffic/popular/referrers")
         paths = gh(c, "/traffic/popular/paths")
-        repo = c.get(f"{API}/repos/{REPO}").json()
+        repo = gh(c, "")
 
     # Daily views/clones: merge, newest values win (today's partial day gets updated next run).
     for key, data, field in (("views_daily", views, "views"), ("clones_daily", clones, "clones")):
