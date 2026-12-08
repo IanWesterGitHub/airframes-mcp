@@ -43,18 +43,20 @@ Aircraft results flag `military`, and `pia`/`ladd` for aircraft in the FAA priva
 
 ## Do I need an Airframes API key?
 
-**No. airframes-mcp works without one.** 14 of its 16 tools run keyless (including message decoding); a key adds the two live-traffic tools and improves flight search:
+**Yes: get one now.** Airframes has confirmed it will soon stop answering requests without a key. Keys are free: request one from your account on the [Airframes.io](https://airframes.io) website, then set it as `AIRFRAMES_API_KEY` (see [Run it with Docker](#run-it-with-docker-recommended)).
 
-| Without a key | With a key |
+Until keyless access ends, 14 of the 16 tools still work without a key (including message decoding). A key adds the two live-traffic tools and improves flight search:
+
+| Without a key (until keyless access ends) | With a key |
 |---|---|
 | `find_flight` searches Airframes' newest flights (only about the last 10 minutes' worth) and the last 12 hours of messages for the callsign. It finds most airline flights, but can miss one whose messages never mention its flight number | `find_flight` also uses Airframes' live and active flight lists, so it finds any flight currently being tracked, and its matches include aircraft type, phase, military flag and message count |
 | `station_status` reports messages heard in the last hour (the API's 24-hour count endpoint currently fails) | May include the 24-hour count, still to be confirmed |
 | `flights_in_area` and `airport_flights` (what's flying near a place, an airport's arrivals and departures) say they need a key | They work: Airframes' live list has several thousand flights at any time. Read-only keys allow 200 requests a minute, 5,000 an hour and 50,000 a day |
 | Anonymous use may be rate-limited more tightly (the server retries once on HTTP 429) | Requests count against your own key's allowance |
 
-Everything else (aircraft lookups, messages and searches, flight details, tracks and routes, stations and alerts) works the same either way. When a feature does need a key and you've not supplied one, the tool says so clearly instead of failing.
+Everything else (aircraft lookups, messages and searches, flight details, tracks and routes, stations and alerts) works the same either way. When a feature needs a key and you've not supplied one, the tool says so clearly instead of failing, and once keyless access ends, every tool will tell you to add a key.
 
-Please note that Airframes' API (on which this repo depends) is pre-release and its documentation says a key IS required, so keyless access could end at any time. Keys are requested on the [Airframes.io](https://airframes.io) website, so it's worth getting one anyway to future-proof your setup (see below).
+The free [demo](docs/demo.md) already has a key, so it isn't affected.
 
 ## What you need to run the MCP server
 
@@ -133,7 +135,7 @@ Message decoding also needs Node.js 18+ and Airframes' decoder, which the Docker
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `AIRFRAMES_API_KEY` | – | Your Airframes API key (optional, see [Do I need an Airframes API key?](#do-i-need-an-airframes-api-key)) |
+| `AIRFRAMES_API_KEY` | – | Your Airframes API key (needed soon: see [Do I need an Airframes API key?](#do-i-need-an-airframes-api-key)) |
 | `AIRFRAMES_API_URL` | `https://api.airframes.io` | API base URL |
 | `MCP_TRANSPORT` | `stdio` | How AI apps talk to the server. `http`: the server runs as a long-lived service and apps connect to `http://<host>:<port>/mcp` over the network (needed for custom connectors, ChatGPT, Grok, and for the Docker compose setup above). `stdio`: the AI app starts the server itself on the same computer and talks to it directly, with no network port (for example Claude Desktop launching it via `docker run -i` or the Python command) |
 | `MCP_HOST` / `MCP_PORT` | `0.0.0.0` / `8000` | HTTP bind address |

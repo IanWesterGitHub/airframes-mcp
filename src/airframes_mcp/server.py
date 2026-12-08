@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
@@ -44,7 +45,8 @@ KEY_NOTE = (
 
 NO_KEY_NOTE = (
     " This server has no Airframes API key configured, so flights_in_area and "
-    "airport_flights will not work here; every other tool does."
+    "airport_flights will not work here. Airframes is ending keyless access, so if other "
+    "tools report a 401, the server needs a key (AIRFRAMES_API_KEY)."
 )
 
 
@@ -68,6 +70,9 @@ def main() -> None:
     transport = os.environ.get("MCP_TRANSPORT", "stdio").lower()
     demo_secret = os.environ.get("MCP_DEMO_SECRET", "").strip()
     server = build_server(demo=bool(demo_secret))
+    if not os.environ.get("AIRFRAMES_API_KEY", "").strip():
+        print("WARNING: AIRFRAMES_API_KEY is not set. Airframes is ending keyless access soon; "
+              "get a free key from your account on the Airframes.io website.", file=sys.stderr, flush=True)
     if transport == "stdio":
         server.run("stdio")
         return

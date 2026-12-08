@@ -36,8 +36,9 @@ def test_resolve_window_forms():
     assert end is None and timedelta(minutes=14) < datetime.now(timezone.utc) - start < timedelta(minutes=16)
     start, end = resolve_window(since="06:00", until="12:00")
     assert (start.hour, end.hour) == (6, 12) and start.date() == datetime.now(timezone.utc).date()
-    start, end = resolve_window(since="2026-12-01T08:30Z")
-    assert start == datetime(2026, 12, 1, 8, 30, tzinfo=timezone.utc)
+    day = (datetime.now(timezone.utc) - timedelta(days=1)).date()
+    start, end = resolve_window(since=f"{day}T08:30Z")
+    assert start == datetime(day.year, day.month, day.day, 8, 30, tzinfo=timezone.utc)
     with pytest.raises(WindowError):
         resolve_window(since="12:00", until="06:00")
     with pytest.raises(WindowError):
@@ -126,31 +127,32 @@ async def test_search_by_station_and_labels_keeps_link_filter_off(api):
 # ---- station_summary (#1) ---------------------------------------------------------
 
 async def test_station_summary_stats(api):
+    D = str((datetime.now(timezone.utc) - timedelta(days=1)).date())  # dates must be within the 7-day window
     api.get("/v1/stations/237370317").respond(json=STATION)
     rows = [
         {"id": 6, "tail": "ZZ336", "flightNumber": "RRR6620", "label": "H1", "frequency": 131.725,
-         "sourceType": "acars", "level": -10, "timestamp": "2026-12-01T11:55:00Z",
+         "sourceType": "acars", "level": -10, "timestamp": f"{D}T11:55:00Z",
          "latitude": 53.9, "longitude": -2.5, "airframe": {"id": 1, "tail": "ZZ336", "military": True}},
         {"id": 5, "tail": "ZZ336", "flightNumber": "RRR6620", "label": "SA", "frequency": 131.725,
-         "sourceType": "acars", "level": -4, "timestamp": "2026-12-01T11:50:00Z",
+         "sourceType": "acars", "level": -4, "timestamp": f"{D}T11:50:00Z",
          "airframe": {"id": 1, "tail": "ZZ336", "military": True}},
         {"id": 4, "tail": "G-VIIA", "flightNumber": "BA0173", "label": "H1", "frequency": 131.825,
-         "sourceType": "acars", "level": -2, "timestamp": "2026-12-01T10:10:00Z",
+         "sourceType": "acars", "level": -2, "timestamp": f"{D}T10:10:00Z",
          "latitude": 51.0, "longitude": -4.0, "airframe": {"id": 2, "tail": "G-VIIA"}},
         {"id": 3, "tail": "G-VIIA", "flightNumber": "BA0173", "label": "5Z", "frequency": 131.825,
-         "sourceType": "acars", "level": -20, "timestamp": "2026-12-01T10:05:00Z",
+         "sourceType": "acars", "level": -20, "timestamp": f"{D}T10:05:00Z",
          "airframe": {"id": 2, "tail": "G-VIIA"}},
         {"id": 2, "tail": "C-GUDH", "flightNumber": "WS0002", "label": "H1", "frequency": 136.975,
-         "sourceType": "vdl", "level": -15, "timestamp": "2026-12-01T10:01:00Z",
+         "sourceType": "vdl", "level": -15, "timestamp": f"{D}T10:01:00Z",
          "latitude": 52.9, "longitude": -2.2, "airframe": {"id": 3, "tail": "C-GUDH"}},
-        {"id": 1, "tail": "X", "label": "_d", "timestamp": "2026-12-01T10:00:00Z"},  # ignored
+        {"id": 1, "tail": "X", "label": "_d", "timestamp": f"{D}T10:00:00Z"},  # ignored
     ]
     route = api.get("/v1/messages").respond(json=rows)
-    out = await call("station_summary", {"station": "237370317", "since": "2026-12-01T00:00"})
+    out = await call("station_summary", {"station": "237370317", "since": f"{D}T00:00"})
     assert route.calls.last.request.url.params["exclude_labels"] == "Q0,SQ,_d"
     assert out["messages"] == 5 and out["uniqueAircraft"] == 3 and out["uniqueFlights"] == 3
     assert out["militaryAircraft"] == ["ZZ336"]
-    assert out["messagesPerHour"] == {"2026-12-01T10:00Z": 3, "2026-12-01T11:00Z": 2}
+    assert out["messagesPerHour"] == {f"{D}T10:00Z": 3, f"{D}T11:00Z": 2}
     assert out["byFrequencyMHz"] == {"131.725": 2, "131.825": 2, "136.975": 1}
     assert out["byLinkType"] == {"acars": 4, "vdl": 1}
     assert out["topAirlines"] == {"RRR": 2, "BA": 2, "WS": 1}
