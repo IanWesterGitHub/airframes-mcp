@@ -79,6 +79,10 @@
   "2026-12-07": {
    "count": 14,
    "uniques": 10
+  },
+  "2026-12-08": {
+   "count": 7,
+   "uniques": 5
   }
  },
  "clones_daily": {
@@ -161,18 +165,22 @@
   "2026-12-07": {
    "count": 77,
    "uniques": 33
+  },
+  "2026-12-08": {
+   "count": 25,
+   "uniques": 9
   }
  },
  "last_14_days": {
-  "views": 213,
-  "view_uniques": 57,
-  "clones": 669,
-  "clone_uniques": 200,
+  "views": 220,
+  "view_uniques": 61,
+  "clones": 694,
+  "clone_uniques": 207,
   "referrers": [
    {
     "referrer": "rtl-sdr.com",
-    "count": 35,
-    "uniques": 28
+    "count": 40,
+    "uniques": 32
    },
    {
     "referrer": "github.com",
@@ -184,14 +192,14 @@
    {
     "path": "/IanWesterGitHub/airframes-mcp",
     "title": "Overview",
-    "count": 58,
-    "uniques": 41
+    "count": 64,
+    "uniques": 45
    },
    {
     "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/demo.md",
     "title": "/blob/main/docs/demo.md",
-    "count": 12,
-    "uniques": 9
+    "count": 13,
+    "uniques": 10
    },
    {
     "path": "/IanWesterGitHub/airframes-mcp/issues",
@@ -291,8 +299,14 @@
    "stars": 3,
    "forks": 0,
    "watchers": 0
+  },
+  "2026-12-10": {
+   "image_downloads_total": 301,
+   "stars": 3,
+   "forks": 0,
+   "watchers": 0
   }
  },
- "updated_at": "2026-12-09T05:23:23Z",
+ "updated_at": "2026-12-10T05:23:17Z",
  "notes": "views_daily/clones_daily are per UTC day from GitHub (kept here beyond GitHub's 14 days); last_14_days referrers/pages are GitHub's rolling 14-day totals; image_downloads_total is the package page's all-time count and includes the maintainer's own pulls."
 }
