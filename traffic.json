@@ -95,6 +95,14 @@
   "2026-12-11": {
    "count": 2,
    "uniques": 2
+  },
+  "2026-12-12": {
+   "count": 4,
+   "uniques": 3
+  },
+  "2026-12-13": {
+   "count": 1,
+   "uniques": 1
   }
  },
  "clones_daily": {
@@ -193,18 +201,26 @@
   "2026-12-11": {
    "count": 16,
    "uniques": 9
+  },
+  "2026-12-12": {
+   "count": 6,
+   "uniques": 4
+  },
+  "2026-12-13": {
+   "count": 15,
+   "uniques": 8
   }
  },
  "last_14_days": {
-  "views": 227,
-  "view_uniques": 66,
-  "clones": 767,
-  "clone_uniques": 239,
+  "views": 232,
+  "view_uniques": 70,
+  "clones": 788,
+  "clone_uniques": 248,
   "referrers": [
    {
     "referrer": "rtl-sdr.com",
-    "count": 45,
-    "uniques": 37
+    "count": 49,
+    "uniques": 40
    },
    {
     "referrer": "github.com",
@@ -216,8 +232,8 @@
    {
     "path": "/IanWesterGitHub/airframes-mcp",
     "title": "Overview",
-    "count": 69,
-    "uniques": 49
+    "count": 73,
+    "uniques": 53
    },
    {
     "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/demo.md",
@@ -250,16 +266,16 @@
     "uniques": 1
    },
    {
+    "path": "/IanWesterGitHub/airframes-mcp/discussions",
+    "title": "/discussions",
+    "count": 6,
+    "uniques": 4
+   },
+   {
     "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/remote-access-cloudflare-tunnel.md",
     "title": "/blob/main/docs/remote-access-cloudflare-tunnel.md",
     "count": 6,
     "uniques": 2
-   },
-   {
-    "path": "/IanWesterGitHub/airframes-mcp/discussions",
-    "title": "/discussions",
-    "count": 5,
-    "uniques": 3
    },
    {
     "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/clients.md",
@@ -353,8 +369,14 @@
    "stars": 3,
    "forks": 0,
    "watchers": 0
+  },
+  "2026-12-15": {
+   "image_downloads_total": 549,
+   "stars": 3,
+   "forks": 0,
+   "watchers": 0
   }
  },
- "updated_at": "2026-12-14T05:23:15Z",
+ "updated_at": "2026-12-15T05:23:15Z",
  "notes": "views_daily/clones_daily are per UTC day from GitHub (kept here beyond GitHub's 14 days); last_14_days referrers/pages are GitHub's rolling 14-day totals; image_downloads_total is the package page's all-time count and includes the maintainer's own pulls."
 }
