@@ -181,7 +181,7 @@ Every day at 05:23 UTC, a scheduled GitHub Actions job (`.github/workflows/live.
 1. **Spec check** (`scripts/check_spec.py`): compares Airframes' published OpenAPI spec with the list of endpoints, parameters and fields this server relies on, and fails if any have gone. Additions are reported for information.
 2. **Live tests** (`tests/live/`): about 15 real calls checking response shapes, filters (`until`, `exclude_labels`, `before_id`, text search), that the position decoders still match current traffic, and that `find_flight` and the station tools work end to end.
 
-If either fails, the job opens an `api-change` issue (or comments on the existing one) and closes it automatically once the checks pass again.
+Live test requests that time out are retried. If either fails, the job opens an `api-change` issue (or comments on the existing one) and closes it automatically once the checks pass again. The issue's title and first line say whether Airframes was just slow (requests kept timing out) or the API may have changed.
 
 ## Credits
 

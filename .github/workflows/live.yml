@@ -55,9 +55,11 @@ jobs:
           TESTS: ${{ steps.tests.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          TITLE="Daily live API check is failing"
-          EXISTING=$(gh issue list --label api-change --state open --search "\"$TITLE\" in:title" \
-                     --json number -q '.[0].number')
+          CHANGED_TITLE="Daily live API check is failing"
+          SLOW_TITLE="Daily live API check: Airframes API is slow (timeouts)"
+          # One tracking issue, whichever title it has; it's retitled if the cause changes.
+          EXISTING=$(gh issue list --label api-change --state open --json number,title \
+                     -q "[.[] | select(.title == \"$CHANGED_TITLE\" or .title == \"$SLOW_TITLE\")][0].number // empty")
           if [ "$SPEC" = "success" ] && [ "$TESTS" = "success" ]; then
             if [ -n "$EXISTING" ]; then
               gh issue comment "$EXISTING" --body "Passing again: $RUN_URL"
@@ -65,7 +67,17 @@ jobs:
             fi
             exit 0
           fi
+          # "slow" means every failed test had a request that kept timing out.
+          if [ "$SPEC" = "success" ] && grep -qx "live-check-cause: slow" live-report.txt; then
+            TITLE="$SLOW_TITLE"
+            CAUSE="Airframes is slow: requests kept timing out, even after retries. No sign that the API has changed."
+          else
+            TITLE="$CHANGED_TITLE"
+            CAUSE="Not just timeouts: the API may have changed, so this needs a look."
+          fi
           {
+            echo "**$CAUSE**"
+            echo
             echo "The daily check against the real Airframes API failed on $(date -u '+%Y-%m-%d %H:%M UTC')."
             echo
             echo "- Spec check: **$SPEC**"
@@ -81,11 +93,12 @@ jobs:
             echo "<details><summary>Failing tests (last 60 lines)</summary>"
             echo
             echo '```'
-            grep -E "FAILED|ERROR|assert|Error" live-report.txt 2>/dev/null | tail -60
+            grep -E "FAILED|ERROR|assert|Error|[Tt]im(ed|ing) out" live-report.txt 2>/dev/null | tail -60
             echo '```'
             echo "</details>"
           } > body.md
           if [ -n "$EXISTING" ]; then
+            gh issue edit "$EXISTING" --title "$TITLE"
             gh issue comment "$EXISTING" --body-file body.md
           else
             gh issue create --title "$TITLE" --label api-change --body-file body.md
