@@ -6,6 +6,8 @@ AIRFRAMES_LIVE=1, and use AIRFRAMES_API_KEY if it's set (keyless otherwise).
 Run locally:  AIRFRAMES_LIVE=1 pytest -m live tests/live -v
 
 They check shapes and behaviour, not exact values, since live data changes all the time.
+Requests that time out are retried, and the run reports whether failures were down to
+timeouts (Airframes is slow) or something else (see patient.py).
 """
 
 from __future__ import annotations
@@ -16,10 +18,11 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from mcp.client.client import Client
 
-from airframes_mcp.client import AirframesClient
 from airframes_mcp.positions import decode_position
 from airframes_mcp.server import build_server
 from airframes_mcp.shaping import real_flight_number
+
+from .patient import PatientClient
 
 pytestmark = [
     pytest.mark.live,
@@ -36,13 +39,13 @@ def iso(dt: datetime) -> str:
 
 @pytest.fixture
 async def api():
-    client = AirframesClient()
+    client = PatientClient()
     yield client
     await client.aclose()
 
 
 async def call(tool: str, args: dict) -> dict:
-    server = build_server(AirframesClient())
+    server = build_server(PatientClient())
     async with Client(server) as client:
         result = await client.call_tool(tool, args)
     assert not result.is_error, result
@@ -151,7 +154,7 @@ async def test_tools_station_status_and_summary():
 
 async def test_tools_live_traffic_with_key():
     """flights_in_area / airport_flights: real data with a key, a clear message without."""
-    server = build_server(AirframesClient())
+    server = build_server(PatientClient())
     async with Client(server) as client:
         area = (await client.call_tool("flights_in_area", {"lat": 51.47, "lon": -0.45, "radius": 60})).structured_content
         apt = (await client.call_tool("airport_flights", {"airport": "EGLL", "limit": 5})).structured_content
@@ -180,7 +183,7 @@ async def test_tools_decode_real_position_report():
     from airframes_mcp import decoder
     if not decoder.available()[0]:
         pytest.skip("decoder not installed")
-    server = build_server(AirframesClient())
+    server = build_server(PatientClient())
     tried = []
     async with Client(server) as client:
         found = (await client.call_tool("search_messages", {"text": "POSN", "labels": "H1", "hours": 2,
