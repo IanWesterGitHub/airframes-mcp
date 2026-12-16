@@ -375,8 +375,14 @@
    "stars": 3,
    "forks": 0,
    "watchers": 0
+  },
+  "2026-12-16": {
+   "image_downloads_total": 599,
+   "stars": 3,
+   "forks": 0,
+   "watchers": 0
   }
  },
- "updated_at": "2026-12-15T05:23:15Z",
+ "updated_at": "2026-12-16T05:23:17Z",
  "notes": "views_daily/clones_daily are per UTC day from GitHub (kept here beyond GitHub's 14 days); last_14_days referrers/pages are GitHub's rolling 14-day totals; image_downloads_total is the package page's all-time count and includes the maintainer's own pulls."
 }
