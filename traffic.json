@@ -115,6 +115,10 @@
   "2026-12-16": {
    "count": 1,
    "uniques": 1
+  },
+  "2026-12-17": {
+   "count": 1,
+   "uniques": 1
   }
  },
  "clones_daily": {
@@ -233,13 +237,17 @@
   "2026-12-16": {
    "count": 33,
    "uniques": 16
+  },
+  "2026-12-17": {
+   "count": 34,
+   "uniques": 20
   }
  },
  "last_14_days": {
-  "views": 190,
-  "view_uniques": 68,
-  "clones": 655,
-  "clone_uniques": 249,
+  "views": 106,
+  "view_uniques": 64,
+  "clones": 468,
+  "clone_uniques": 203,
   "referrers": [
    {
     "referrer": "rtl-sdr.com",
@@ -248,7 +256,7 @@
    },
    {
     "referrer": "github.com",
-    "count": 5,
+    "count": 3,
     "uniques": 2
    }
   ],
@@ -256,61 +264,61 @@
    {
     "path": "/IanWesterGitHub/airframes-mcp",
     "title": "Overview",
-    "count": 76,
+    "count": 70,
     "uniques": 55
    },
    {
     "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/demo.md",
     "title": "/blob/main/docs/demo.md",
-    "count": 15,
-    "uniques": 12
-   },
-   {
-    "path": "/IanWesterGitHub/airframes-mcp/pull/43/changes",
-    "title": "/pull/43/changes",
-    "count": 7,
-    "uniques": 1
-   },
-   {
-    "path": "/IanWesterGitHub/airframes-mcp/pulls",
-    "title": "/pulls",
-    "count": 7,
-    "uniques": 1
+    "count": 12,
+    "uniques": 11
    },
    {
     "path": "/IanWesterGitHub/airframes-mcp/discussions",
     "title": "/discussions",
-    "count": 6,
+    "count": 5,
     "uniques": 4
    },
    {
-    "path": "/IanWesterGitHub/airframes-mcp/pull/42",
-    "title": "/pull/42",
-    "count": 4,
-    "uniques": 3
+    "path": "/IanWesterGitHub/airframes-mcp/graphs/traffic",
+    "title": "/graphs/traffic",
+    "count": 2,
+    "uniques": 1
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/pulse",
+    "title": "/pulse",
+    "count": 2,
+    "uniques": 1
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/tree/main/src/airframes_mcp/tools",
+    "title": "/tree/main/src/airframes_mcp/tools",
+    "count": 2,
+    "uniques": 1
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/clients.md",
+    "title": "/blob/main/docs/clients.md",
+    "count": 1,
+    "uniques": 1
    },
    {
     "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/remote-access-cloudflare-tunnel.md",
     "title": "/blob/main/docs/remote-access-cloudflare-tunnel.md",
-    "count": 4,
-    "uniques": 2
-   },
-   {
-    "path": "/IanWesterGitHub/airframes-mcp/pull/41",
-    "title": "/pull/41",
-    "count": 3,
-    "uniques": 2
-   },
-   {
-    "path": "/IanWesterGitHub/airframes-mcp/blob/30f2627ed5268c44d01784b6b8524441761dde2a/README.md",
-    "title": "/blob/30f2627ed5268c44d01784b6b8524441761dde2a/README.md",
-    "count": 3,
+    "count": 1,
     "uniques": 1
    },
    {
-    "path": "/IanWesterGitHub/airframes-mcp/blob/36b1a5d196c8ec9b8a12b307c4eb8f38ee87c058/CONTRIBUTING.md",
-    "title": "/blob/36b1a5d196c8ec9b8a12b307c4eb8f38ee87c058/CONTRIBUTING.md",
-    "count": 3,
+    "path": "/IanWesterGitHub/airframes-mcp/blob/main/src/airframes_mcp/client.py",
+    "title": "/blob/main/src/airframes_mcp/client.py",
+    "count": 1,
+    "uniques": 1
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/blob/main/src/airframes_mcp/tools/messages.py",
+    "title": "/blob/main/src/airframes_mcp/tools/messages.py",
+    "count": 1,
     "uniques": 1
    }
   ]
@@ -417,8 +425,14 @@
    "stars": 4,
    "forks": 0,
    "watchers": 0
+  },
+  "2026-12-19": {
+   "image_downloads_total": 754,
+   "stars": 4,
+   "forks": 0,
+   "watchers": 0
   }
  },
- "updated_at": "2026-12-18T05:23:22Z",
+ "updated_at": "2026-12-19T05:23:41Z",
  "notes": "views_daily/clones_daily are per UTC day from GitHub (kept here beyond GitHub's 14 days); last_14_days referrers/pages are GitHub's rolling 14-day totals; image_downloads_total is the package page's all-time count and includes the maintainer's own pulls."
 }
