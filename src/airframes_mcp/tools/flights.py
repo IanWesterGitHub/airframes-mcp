@@ -229,11 +229,10 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
                 "EZY45WE"). Spaces are ignored.
             messages: How many of the flight's latest messages to include (0-20, default 5).
 
-        Matches current and recent flights only. With an API key it uses Airframes' live
-        flight list; without one it searches the last 12 hours of messages for the
-        callsign (including ACARS forms such as WS0002, and old prefixes such as NW for
-        Delta), which finds most airline flights but not all. For older flights, use
-        the aircraft's registration with recent_messages.
+        Matches current and recent flights only. It checks Airframes' live, active and
+        recent flight lists, then searches the last 12 hours of messages for the callsign
+        (including ACARS forms such as WS0002, and old prefixes such as NW for Delta).
+        For older flights, use the aircraft's registration with recent_messages.
         """
         parsed = parse_flight_number(flight_number)
         if not parsed:
@@ -282,7 +281,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
                 if candidates:
                     break
 
-        # 4. Keyless fallback: many messages carry the callsign in their text (e.g. "POS02 WJA2/...").
+        # 4. Fallback: many messages carry the callsign in their text (e.g. "POS02 WJA2/...").
         #    Search recent messages for it, then confirm on the structured flight number.
         if not candidates:
             seen_ids: set[int] = set()
@@ -310,6 +309,9 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
                 if candidates:
                     break
 
+        if not candidates and not any(t["ok"] for t in tried):
+            # Every lookup failed (e.g. no API key), so we can't say the flight wasn't there.
+            return {"found": False, "flight_number": flight_number, "error": tried[0]["error"]}
         if not candidates:
             return {"found": False, "flight_number": flight_number, "airlineCodes": sorted(codes),
                     "sourcesTried": tried,

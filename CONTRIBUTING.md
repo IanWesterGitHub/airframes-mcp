@@ -33,10 +33,10 @@ pytest
 
 The tests use mocked Airframes responses, so you don't need an API key or a network connection. Please add or update tests for anything you change.
 
-To try the server with your AI assistant while you work, run `MCP_TRANSPORT=http airframes-mcp` and connect to `http://localhost:8000/mcp` as described in [the client guide](docs/clients.md). Message decoding also needs Node.js 18+ and `npm ci --prefix decoder`; everything else works without it.
+To try the server with your AI assistant while you work, run `AIRFRAMES_API_KEY=af_... MCP_TRANSPORT=http airframes-mcp` and connect to `http://localhost:8000/mcp` as described in [the client guide](docs/clients.md). Message decoding also needs Node.js 18+ and `npm ci --prefix decoder`; everything else works without it.
 
-If you change how the server calls the Airframes API, it's worth running the live checks against the real API too (they use `AIRFRAMES_API_KEY` if set):
+If you change how the server calls the Airframes API, it's worth running the live checks against the real API too (they need an [Airframes API key](README.md#get-an-airframes-api-key)):
 
 ```bash
-AIRFRAMES_LIVE=1 pytest -m live tests/live -v
+AIRFRAMES_API_KEY=af_... AIRFRAMES_LIVE=1 pytest -m live tests/live -v
 ```

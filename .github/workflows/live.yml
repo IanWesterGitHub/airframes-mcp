@@ -41,8 +41,8 @@ jobs:
         continue-on-error: true
         env:
           AIRFRAMES_LIVE: "1"
-          # Optional: add your key under Settings -> Secrets and variables -> Actions.
-          # Without it the tests run keyless.
+          # Required: add your key under Settings -> Secrets and variables -> Actions.
+          # Airframes rejects requests without one, so these tests fail if it's missing.
           AIRFRAMES_API_KEY: ${{ secrets.AIRFRAMES_API_KEY }}
         run: |
           set -o pipefail

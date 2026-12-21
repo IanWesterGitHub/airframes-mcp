@@ -55,7 +55,8 @@ class AirframesClient:
         max_per_minute: int | None = None,
         max_per_hour: int | None = None,
     ) -> None:
-        self.api_key = api_key if api_key is not None else os.environ.get("AIRFRAMES_API_KEY") or None
+        self.api_key = api_key if api_key is not None else os.environ.get("AIRFRAMES_API_KEY", "")
+        self.api_key = self.api_key.strip() or None  # a stray space or newline would be rejected
         self.base_url = (base_url or os.environ.get("AIRFRAMES_API_URL") or DEFAULT_BASE_URL).rstrip("/")
         headers = {
             "Accept": "application/json",
@@ -115,9 +116,14 @@ class AirframesClient:
             raise AirframesError(f"Could not reach the Airframes API: {e.__class__.__name__}") from e
 
     def _handle(self, resp: httpx.Response) -> Any:
-        if resp.status_code == 401:
-            hint = "Check AIRFRAMES_API_KEY." if self.api_key else "Set AIRFRAMES_API_KEY (get one from your account on the Airframes.io website)."
-            raise AirframesError(f"Airframes API rejected the request (401). {hint}")
+        if resp.status_code in (401, 403):
+            if self.api_key:
+                raise AirframesError(
+                    f"Airframes rejected this server's API key (HTTP {resp.status_code}). Check that "
+                    "AIRFRAMES_API_KEY is correct and the key is still active in your Airframes.io account.")
+            raise AirframesError(
+                f"Airframes requires an API key (HTTP {resp.status_code}) and this server doesn't have one. "
+                "Set AIRFRAMES_API_KEY; you can create a free key in your account on the Airframes.io website.")
         if resp.status_code == 429:
             notify.busy("airframes-429", "the Airframes API rate-limited it (HTTP 429)")
             wait = resp.headers.get("Retry-After")

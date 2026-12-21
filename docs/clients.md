@@ -54,7 +54,7 @@ Claude Desktop can start the container itself (stdio, no network or token involv
 }
 ```
 
-Airframes will soon require a key for every request, so keep the `AIRFRAMES_API_KEY` lines and use your own key ([details](../README.md#do-i-need-an-airframes-api-key)). This setup only works on that computer, while it's awake.
+Replace `af_your_key_here` with your own key ([how to get one](../README.md#get-an-airframes-api-key)); Airframes requires one for every request. This setup only works on that computer, while it's awake.
 
 ## ChatGPT
 

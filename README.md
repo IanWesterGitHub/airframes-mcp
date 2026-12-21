@@ -18,8 +18,8 @@ This is an **unofficial** [MCP](https://modelcontextprotocol.io) server for the 
 | `find_flight` | Finds a flight by flight number in any form (`WS2`, `WJA2`, `WS0002`), including old ACARS prefixes such as `NW` for Delta. Returns the aircraft, route, status, latest position and latest messages in one step. |
 | `recent_messages` | Shows an aircraft's recent ACARS/VDL/HFDL messages, with optional text and label filters. Copies heard by several stations are merged, and `heardBy` lists those stations; a long message re-sent on another label appears once, with `labels` listing both. Each message includes a `flightId`, and a missing flight number is filled from the same flight or the text (`flightNumberFrom`). |
 | `flight_track` | Builds a flight's or aircraft's track from the position reports in its messages (ARINC `POS`, `POSA1`, KLM-style `POS`, label 16, `FST01`, CPDLC/ADS-C logons, labels 83 and 1L): time, position, altitude, waypoints, oldest first. |
-| `flights_in_area` | Lists flights Airframes is tracking right now around a point or a feeder station, nearest first: flight, tail, type, airline, route, phase, distance and bearing, altitude, speed and position age. Needs an API key. |
-| `airport_flights` | Shows an airport's current arrivals and departures (ICAO code, e.g. `EGCC`), with times, gates, phase and latest position. Needs an API key. |
+| `flights_in_area` | Lists flights Airframes is tracking right now around a point or a feeder station, nearest first: flight, tail, type, airline, route, phase, distance and bearing, altitude, speed and position age. |
+| `airport_flights` | Shows an airport's current arrivals and departures (ICAO code, e.g. `EGCC`), with times, gates, phase and latest position. |
 | `decode_message` | Decodes one ACARS message (by message id, or label and text) into readable fields with Airframes' open-source decoder: position reports, progress/ETA reports, flight plans and more. `recent_messages` and `flight_messages` take `decode: true` to do this for every message they return. |
 | `get_flight` | Shows one flight: callsign, aircraft, airline, route, times, gates, phase, last position and recent events. Missing origin/destination is filled from the flight's events or message text (with `routeSource`), and `arrivalChanges` flags a diversion or re-plan. |
 | `flight_messages` | Lists all messages for one flight, newest first. |
@@ -41,29 +41,24 @@ Message tools merge copies of the same message heard by several stations (`heard
 
 Aircraft results flag `military`, and `pia`/`ladd` for aircraft in the FAA privacy programmes. `station_aircraft` and `station_summary` can filter on them.
 
-## Do I need an Airframes API key?
+## Get an Airframes API key
 
-**Yes: get one now.** Airframes has confirmed it will soon stop answering requests without a key. Keys are free: request one from your account on the [Airframes.io](https://airframes.io) website, then set it as `AIRFRAMES_API_KEY` (see [Run it with Docker](#run-it-with-docker-recommended)).
+**You need an Airframes API key to run airframes-mcp.** Airframes is switching off access without a key on 22 or 23 December 2026 (UTC). This applies to everyone who uses the API, including feeders (sending your receiver data to Airframes is not affected). Keys are free.
 
-Until keyless access ends, 14 of the 16 tools still work without a key (including message decoding). A key adds the two live-traffic tools and improves flight search:
+1. Sign in at [airframes.io](https://airframes.io), open **API Keys** in your account and choose **New Key**.
+2. Make it a **read-only** key. That's all airframes-mcp needs, and all you should give it.
+3. Set it as `AIRFRAMES_API_KEY` where you run the server ([Docker](#run-it-with-docker-recommended) or [Python](#run-it-with-python)).
 
-| Without a key (until keyless access ends) | With a key |
-|---|---|
-| `find_flight` searches Airframes' newest flights (only about the last 10 minutes' worth) and the last 12 hours of messages for the callsign. It finds most airline flights, but can miss one whose messages never mention its flight number | `find_flight` also uses Airframes' live and active flight lists, so it finds any flight currently being tracked, and its matches include aircraft type, phase, military flag and message count |
-| `station_status` reports messages heard in the last hour (the API's 24-hour count endpoint currently fails) | May include the 24-hour count, still to be confirmed |
-| `flights_in_area` and `airport_flights` (what's flying near a place, an airport's arrivals and departures) say they need a key | They work: Airframes' live list has several thousand flights at any time. Read-only keys allow 200 requests a minute, 5,000 an hour and 50,000 a day |
-| Anonymous use may be rate-limited more tightly (the server retries once on HTTP 429) | Requests count against your own key's allowance |
+**Already running it without a key?** Add `AIRFRAMES_API_KEY` to your stack's environment and redeploy. Your AI assistant's connector doesn't need to change.
 
-Everything else (aircraft lookups, messages and searches, flight details, tracks and routes, stations and alerts) works the same either way. When a feature needs a key and you've not supplied one, the tool says so clearly instead of failing, and once keyless access ends, every tool will tell you to add a key.
+Your key is private to you. It stays in an environment variable on your own machine and is never baked into the image. Requests count against your Airframes account's rate limits, which depend on your plan.
 
-The free [demo](docs/demo.md) already has a key, so it isn't affected.
+If the key is missing or wrong, the tools say so. The only thing that works without one is decoding message text you paste in yourself. The free [demo](docs/demo.md) uses its own key, so you don't need one to try it.
 
 ## What you need to run the MCP server
 
 - Docker, or Python 3.11+.
-- Optionally, an **Airframes API key**. Sign in at [airframes.io](https://airframes.io) and generate one from your account's API settings. A **read-only** key is all airframes-mcp needs (and all you should give it).
-
-Your key is private to you. It goes in an environment variable on your own machine and is never baked into the image.
+- A free [Airframes API key](#get-an-airframes-api-key).
 
 ## Run it with Docker (recommended)
 
@@ -80,13 +75,13 @@ services:
     container_name: airframes-mcp
     restart: unless-stopped
     environment:
-      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY:-}   # optional
+      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY}   # required
       MCP_TRANSPORT: http
     ports:
       - "8765:8000"
 ```
 
-If you have a key, put it in the stack's environment (`.env`) as `AIRFRAMES_API_KEY=...`; otherwise leave it out. The MCP endpoint is then exposed at `http://<your-host>:8765/mcp`.
+Put your [Airframes API key](#get-an-airframes-api-key) in the stack's environment (`.env`) as `AIRFRAMES_API_KEY=...`. The MCP endpoint is then exposed at `http://<your-host>:8765/mcp`.
 
 Unless you set `MCP_AUTH_TOKEN` (see below), the server endpoint has **no authentication**. Keep it on your LAN or put it behind Tailscale or a VPN if you want remote access. Don't expose it to the internet directly. 
 
@@ -106,7 +101,7 @@ openssl rand -base64 36 | tr -d '/+=' | cut -c1-48
 
 ```yaml
     environment:
-      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY:-}   # optional
+      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY}   # required
       MCP_TRANSPORT: http
       MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN}
 ```
@@ -135,7 +130,7 @@ Message decoding also needs Node.js 18+ and Airframes' decoder, which the Docker
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `AIRFRAMES_API_KEY` | – | Your Airframes API key (needed soon: see [Do I need an Airframes API key?](#do-i-need-an-airframes-api-key)) |
+| `AIRFRAMES_API_KEY` | – | **Required.** Your [Airframes API key](#get-an-airframes-api-key) |
 | `AIRFRAMES_API_URL` | `https://api.airframes.io` | API base URL |
 | `MCP_TRANSPORT` | `stdio` | How AI apps talk to the server. `http`: the server runs as a long-lived service and apps connect to `http://<host>:<port>/mcp` over the network (needed for custom connectors, ChatGPT, Grok, and for the Docker compose setup above). `stdio`: the AI app starts the server itself on the same computer and talks to it directly, with no network port (for example Claude Desktop launching it via `docker run -i` or the Python command) |
 | `MCP_HOST` / `MCP_PORT` | `0.0.0.0` / `8000` | HTTP bind address |

@@ -84,7 +84,7 @@ async def test_find_flight_not_found_reports_sources(api):
                                                           "messages:WS999"]
 
 
-async def test_find_flight_keyless_message_text_fallback(api):
+async def test_find_flight_message_text_fallback(api):
     _airline_routes(api)
     api.get("/v1/flights/live").respond(401)
     api.get("/v1/flights/active").respond(401)
