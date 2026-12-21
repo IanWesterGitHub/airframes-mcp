@@ -1,6 +1,6 @@
 # airframes-mcp
 
-[![CI](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/ci.yml) [![Daily live API check](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/live.yml/badge.svg)](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/live.yml)
+[![CI](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/ci.yml) [![Daily live API check](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/live.yml/badge.svg)](https://github.com/IanWesterGitHub/airframes-mcp/actions/workflows/live.yml) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/iangwebster)
 
 This is an **unofficial** [MCP](https://modelcontextprotocol.io) server for the [Airframes.io](https://airframes.io) API. It lets you use an AI assistant such as Claude, ChatGPT or Grok to look up, in plain English, the aircraft and ACARS data that Airframes feeders collect. For example: "Find flight BA117 and show me its route and latest position, then show me its latest messages and decode them."
 
