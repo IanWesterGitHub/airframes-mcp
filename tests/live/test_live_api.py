@@ -1,9 +1,9 @@
 """Live checks against the real Airframes API (run daily by .github/workflows/live.yml).
 
 These guard against API changes breaking airframes-mcp. They are skipped unless
-AIRFRAMES_LIVE=1, and use AIRFRAMES_API_KEY if it's set (keyless otherwise).
+AIRFRAMES_LIVE=1, and need AIRFRAMES_API_KEY (Airframes rejects requests without a key).
 
-Run locally:  AIRFRAMES_LIVE=1 pytest -m live tests/live -v
+Run locally:  AIRFRAMES_API_KEY=af_... AIRFRAMES_LIVE=1 pytest -m live tests/live -v
 
 They check shapes and behaviour, not exact values, since live data changes all the time.
 Requests that time out are retried, and the run reports whether failures were down to
@@ -128,13 +128,6 @@ async def test_tools_find_flight_end_to_end(recent):
     _, rows = recent
     candidates = [m for m in rows if real_flight_number(m.get("flightNumber"))
                   and isinstance(m.get("flight"), dict) and m["flight"].get("id")]
-    if not os.environ.get("AIRFRAMES_API_KEY"):
-        # Keyless, find_flight finds flights by spotting the callsign in message text
-        # (see #32), so test with a flight whose messages do carry it.
-        def callsign_in_text(m):
-            cs = m["flight"].get("flightIcao") or m["flight"].get("flight")
-            return bool(cs) and str(cs).upper() in str(m.get("text") or "").upper()
-        candidates = [m for m in candidates if callsign_in_text(m)]
     if not candidates:
         pytest.skip("no suitable linked airline flights in the sample")
     target = real_flight_number(candidates[0]["flightNumber"])
@@ -153,15 +146,11 @@ async def test_tools_station_status_and_summary():
 
 
 async def test_tools_live_traffic_with_key():
-    """flights_in_area / airport_flights: real data with a key, a clear message without."""
+    """flights_in_area / airport_flights return real data."""
     server = build_server(PatientClient())
     async with Client(server) as client:
         area = (await client.call_tool("flights_in_area", {"lat": 51.47, "lon": -0.45, "radius": 60})).structured_content
         apt = (await client.call_tool("airport_flights", {"airport": "EGLL", "limit": 5})).structured_content
-    if not os.environ.get("AIRFRAMES_API_KEY"):
-        assert area["found"] is False and "API key" in area["error"]
-        assert apt["found"] is False and "API key" in apt["error"]
-        return
     # Heathrow area always has traffic.
     assert area["found"] and area["count"] > 0, area
     f = area["flights"][0]

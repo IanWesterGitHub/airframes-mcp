@@ -18,7 +18,7 @@ No ports are opened on your router: `cloudflared` connects outwards to Cloudflar
 
 - Your own custom domain on Cloudflare (the free plan is fine).
 - A Docker host that's always on (a Raspberry Pi 4/5 or a NAS; images are built for amd64 and arm64).
-- Optional but recommended: your Airframes API key. Everything here also works without one.
+- Your free [Airframes API key](../README.md#get-an-airframes-api-key).
 
 ## 1. Create a token
 
@@ -41,7 +41,7 @@ services:
     environment:
       MCP_TRANSPORT: http
       MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN}
-      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY:-}   # optional
+      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY}   # required
     networks:
       - my-tunnel-network
 
@@ -54,7 +54,7 @@ with a `.env` next to it:
 
 ```
 MCP_AUTH_TOKEN=<your token from step 1>
-AIRFRAMES_API_KEY=<your key, or leave empty>
+AIRFRAMES_API_KEY=<your Airframes API key>
 ```
 
 ### Option B: no tunnel yet
@@ -70,7 +70,7 @@ services:
     environment:
       MCP_TRANSPORT: http
       MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN}
-      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY:-}   # optional
+      AIRFRAMES_API_KEY: ${AIRFRAMES_API_KEY}   # required
 
   cloudflared:
     image: cloudflare/cloudflared:latest

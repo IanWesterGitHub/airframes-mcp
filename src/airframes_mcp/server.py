@@ -21,7 +21,7 @@ INSTRUCTIONS = (
     "Use recent_messages to see what an aircraft has been sending; messages carry a flightId "
     "that get_flight and flight_messages accept. find_flight takes a flight number. "
     "flights_in_area (around coordinates or a station) and airport_flights (an airport's "
-    "arrivals/departures by ICAO code) show what is flying now; they need an API key. "
+    "arrivals/departures by ICAO code) show what is flying now. "
     "decode_message turns an ACARS message into readable fields (or pass decode=true to "
     "recent_messages / flight_messages). "
     "When explaining these tools to someone, describe what each one does in plain words "
@@ -39,14 +39,12 @@ DEMO_NOTE = (
 
 
 KEY_NOTE = (
-    " This server has an Airframes API key configured, so flights_in_area and "
-    "airport_flights (what is flying now, and airport arrivals/departures) are available."
+    " This server has an Airframes API key configured, so all the tools are available."
 )
 
 NO_KEY_NOTE = (
-    " This server has no Airframes API key configured, so flights_in_area and "
-    "airport_flights will not work here. Airframes is ending keyless access, so if other "
-    "tools report a 401, the server needs a key (AIRFRAMES_API_KEY)."
+    " This server has no Airframes API key configured. Airframes requires a key for every "
+    "request, so look-ups will fail until its owner sets one (AIRFRAMES_API_KEY)."
 )
 
 
@@ -71,8 +69,8 @@ def main() -> None:
     demo_secret = os.environ.get("MCP_DEMO_SECRET", "").strip()
     server = build_server(demo=bool(demo_secret))
     if not os.environ.get("AIRFRAMES_API_KEY", "").strip():
-        print("WARNING: AIRFRAMES_API_KEY is not set. Airframes is ending keyless access soon; "
-              "get a free key from your account on the Airframes.io website.", file=sys.stderr, flush=True)
+        print("WARNING: AIRFRAMES_API_KEY is not set. Airframes requires a key for every request; "
+              "create a free one in your account on the Airframes.io website.", file=sys.stderr, flush=True)
     if transport == "stdio":
         server.run("stdio")
         return

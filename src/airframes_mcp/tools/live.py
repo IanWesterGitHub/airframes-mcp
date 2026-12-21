@@ -1,6 +1,6 @@
 """Flights in the air now: around a point or station, and at an airport (#4).
 
-Both tools use Airframes' live/active flight lists, which need an API key.
+Both tools use Airframes' live/active flight lists, which have always needed an API key.
 """
 
 from __future__ import annotations
@@ -20,8 +20,6 @@ MAX_RADIUS_NM = 250
 NM_PER = {"nm": 1.0, "miles": 1.150779, "km": 1.852}
 _COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
             "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
-NEEDS_KEY = ("This needs an Airframes API key (live flight data isn't available keyless). "
-             "Set AIRFRAMES_API_KEY; you can get one from your account on the Airframes.io website.")
 
 
 def distance_nm(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -155,7 +153,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         Each flight has flight number, tail, type, airline, from/to airports where known,
         phase, distance and compass bearing from the centre, and its latest position with
         altitude, speed and age. Positions come from ACARS reports, so they can be several
-        minutes old and some flights in the area may not appear. Needs an API key.
+        minutes old and some flights in the area may not appear.
         """
         factor = NM_PER[units]
         centre: dict[str, Any] = {}
@@ -177,8 +175,6 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             rows = await api.get("/v1/flights/live", {"lat": lat, "lon": lon,
                                                       "radiusNm": round(radius_nm, 1), "withPosition": "true"})
         except AirframesError as e:
-            if "401" in str(e) or "403" in str(e):
-                return {"found": False, "error": NEEDS_KEY}
             return {"found": False, "error": str(e)}
         now = datetime.now(timezone.utc)
         flights = [summarise_live(f, lat, lon, factor, now) for f in (rows or []) if isinstance(f, dict)]
@@ -219,7 +215,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         scheduled/estimated/actual times and gates where Airframes has them, and its
         latest position. Arrivals are sorted soonest first (landed ones first), departures
         most recent first. Only flights Airframes has heard via ACARS appear, so this is not a complete
-        timetable. Needs an API key.
+        timetable.
         """
         code = airport.strip().upper()
         if len(code) != 4 or not code.isalnum():
@@ -227,15 +223,15 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
         wanted = ["arrivals", "departures"] if direction == "both" else [direction]
         n = clamp(limit, 1, 100)
         out: dict[str, Any] = {"airport": code}
+        errors: list[str] = []
         total = 0
         for kind in wanted:
             param = "arr_airport" if kind == "arrivals" else "dep_airport"
             try:
                 rows = await api.get("/v1/flights/active", {param: code})
             except AirframesError as e:
-                if "401" in str(e) or "403" in str(e):
-                    return {"found": False, "airport": code, "error": NEEDS_KEY}
                 out[kind] = {"error": str(e)}
+                errors.append(str(e))
                 continue
             flights = [summarise_active(f) for f in (rows or []) if isinstance(f, dict)]
             flights = [f for f in flights if _military_ok(f.get("military", False), military)]
@@ -244,5 +240,7 @@ def register(mcp: MCPServer, api: AirframesClient) -> None:
             out[kind] = {"count": len(flights), "flights": flights[:n]}
             if len(flights) > n:
                 out[kind]["truncated"] = True
+        if len(errors) == len(wanted):
+            return {"found": False, "airport": code, "error": errors[0]}
         out["found"] = total > 0
         return out

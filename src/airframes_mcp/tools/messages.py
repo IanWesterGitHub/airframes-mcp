@@ -58,7 +58,7 @@ BODY_MIN = 80           # only long texts are compared across labels
 BODY_SIG = 100          # characters of the normalised body end used as the signature
 ACK_WINDOW_S = 3        # copies of a text-less message (acknowledgements)
 PAGE_SIZE = 100         # API maximum per request
-MAX_PAGES = 5           # per tool call; keeps keyless use well inside rate limits
+MAX_PAGES = 5           # per tool call; keeps use well inside rate limits
 
 # Link-level housekeeping that carries no content: hidden unless asked for.
 LINK_LABELS = {"_d", "Q0", "SQ"}
