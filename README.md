@@ -178,6 +178,14 @@ Every day at 05:23 UTC, a scheduled GitHub Actions job (`.github/workflows/live.
 
 Live test requests that time out are retried. If either fails, the job opens an `api-change` issue (or comments on the existing one) and closes it automatically once the checks pass again. The issue's title and first line say whether Airframes was just slow (requests kept timing out) or the API may have changed.
 
+## Support this project
+
+airframes-mcp is free to use. If you find it useful, you can buy me a coffee to help with development and hosting costs:
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/iangwebster)
+
+Donations support this project only. They don't go to Airframes.io or its feeders.
+
 ## Credits
 
 Message decoding uses Airframes' open-source [ACARS decoder](https://github.com/airframesio/acars-decoder-typescript) (`@airframes/acars-decoder`, MIT licence), bundled in the Docker image.
