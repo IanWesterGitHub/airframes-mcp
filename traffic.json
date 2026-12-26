@@ -147,6 +147,10 @@
   "2026-12-24": {
    "count": 0,
    "uniques": 0
+  },
+  "2026-12-25": {
+   "count": 0,
+   "uniques": 0
   }
  },
  "clones_daily": {
@@ -297,18 +301,22 @@
   "2026-12-24": {
    "count": 5,
    "uniques": 4
+  },
+  "2026-12-25": {
+   "count": 17,
+   "uniques": 10
   }
  },
  "last_14_days": {
-  "views": 26,
-  "view_uniques": 20,
-  "clones": 240,
-  "clone_uniques": 115,
+  "views": 24,
+  "view_uniques": 18,
+  "clones": 241,
+  "clone_uniques": 116,
   "referrers": [
    {
     "referrer": "rtl-sdr.com",
-    "count": 14,
-    "uniques": 11
+    "count": 12,
+    "uniques": 9
    },
    {
     "referrer": "github.com",
@@ -320,8 +328,8 @@
    {
     "path": "/IanWesterGitHub/airframes-mcp",
     "title": "Overview",
-    "count": 18,
-    "uniques": 17
+    "count": 16,
+    "uniques": 15
    },
    {
     "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/demo.md",
@@ -507,12 +515,12 @@
    "watchers": 0
   },
   "2026-12-26": {
-   "image_downloads_total": 1109,
+   "image_downloads_total": 1127,
    "stars": 5,
    "forks": 0,
    "watchers": 0
   }
  },
- "updated_at": "2026-12-26T05:23:20Z",
+ "updated_at": "2026-12-26T13:56:38Z",
  "notes": "views_daily/clones_daily are per UTC day from GitHub (kept here beyond GitHub's 14 days); last_14_days referrers/pages are GitHub's rolling 14-day totals; image_downloads_total is the package page's all-time count and includes the maintainer's own pulls."
 }
