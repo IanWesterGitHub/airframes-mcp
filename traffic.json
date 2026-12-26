@@ -139,6 +139,14 @@
   "2026-12-22": {
    "count": 1,
    "uniques": 1
+  },
+  "2026-12-23": {
+   "count": 1,
+   "uniques": 1
+  },
+  "2026-12-24": {
+   "count": 0,
+   "uniques": 0
   }
  },
  "clones_daily": {
@@ -281,18 +289,26 @@
   "2026-12-22": {
    "count": 11,
    "uniques": 5
+  },
+  "2026-12-23": {
+   "count": 6,
+   "uniques": 5
+  },
+  "2026-12-24": {
+   "count": 5,
+   "uniques": 4
   }
  },
  "last_14_days": {
-  "views": 30,
-  "view_uniques": 22,
-  "clones": 286,
-  "clone_uniques": 133,
+  "views": 26,
+  "view_uniques": 20,
+  "clones": 240,
+  "clone_uniques": 115,
   "referrers": [
    {
     "referrer": "rtl-sdr.com",
-    "count": 17,
-    "uniques": 14
+    "count": 14,
+    "uniques": 11
    },
    {
     "referrer": "github.com",
@@ -304,8 +320,8 @@
    {
     "path": "/IanWesterGitHub/airframes-mcp",
     "title": "Overview",
-    "count": 21,
-    "uniques": 19
+    "count": 18,
+    "uniques": 17
    },
    {
     "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/demo.md",
@@ -314,26 +330,26 @@
     "uniques": 3
    },
    {
-    "path": "/IanWesterGitHub/airframes-mcp/discussions",
-    "title": "/discussions",
-    "count": 2,
-    "uniques": 2
-   },
-   {
     "path": "/IanWesterGitHub/airframes-mcp/blob/main/README.md",
     "title": "/blob/main/README.md",
     "count": 1,
     "uniques": 1
    },
    {
-    "path": "/IanWesterGitHub/airframes-mcp/commit/18df0647f13e3daa4ac5cfd252a5fec98d51a0d1",
-    "title": "/commit/18df0647f13e3daa4ac5cfd252a5fec98d51a0d1",
+    "path": "/IanWesterGitHub/airframes-mcp/discussions",
+    "title": "/discussions",
     "count": 1,
     "uniques": 1
    },
    {
     "path": "/IanWesterGitHub/airframes-mcp/graphs/traffic",
     "title": "/graphs/traffic",
+    "count": 1,
+    "uniques": 1
+   },
+   {
+    "path": "/IanWesterGitHub/airframes-mcp/issues/61",
+    "title": "/issues/61",
     "count": 1,
     "uniques": 1
    },
@@ -489,8 +505,14 @@
    "stars": 5,
    "forks": 0,
    "watchers": 0
+  },
+  "2026-12-26": {
+   "image_downloads_total": 1109,
+   "stars": 5,
+   "forks": 0,
+   "watchers": 0
   }
  },
- "updated_at": "2026-12-25T05:23:20Z",
+ "updated_at": "2026-12-26T05:23:20Z",
  "notes": "views_daily/clones_daily are per UTC day from GitHub (kept here beyond GitHub's 14 days); last_14_days referrers/pages are GitHub's rolling 14-day totals; image_downloads_total is the package page's all-time count and includes the maintainer's own pulls."
 }
