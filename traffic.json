@@ -159,6 +159,10 @@
   "2026-12-27": {
    "count": 0,
    "uniques": 0
+  },
+  "2026-12-28": {
+   "count": 1,
+   "uniques": 1
   }
  },
  "clones_daily": {
@@ -321,37 +325,30 @@
   "2026-12-27": {
    "count": 18,
    "uniques": 12
+  },
+  "2026-12-28": {
+   "count": 15,
+   "uniques": 10
   }
  },
  "last_14_days": {
-  "views": 21,
-  "view_uniques": 15,
-  "clones": 251,
-  "clone_uniques": 124,
+  "views": 15,
+  "view_uniques": 12,
+  "clones": 253,
+  "clone_uniques": 121,
   "referrers": [
    {
     "referrer": "rtl-sdr.com",
-    "count": 10,
-    "uniques": 7
-   },
-   {
-    "referrer": "github.com",
-    "count": 1,
-    "uniques": 1
+    "count": 8,
+    "uniques": 6
    }
   ],
   "pages": [
    {
     "path": "/IanWesterGitHub/airframes-mcp",
     "title": "Overview",
-    "count": 14,
-    "uniques": 12
-   },
-   {
-    "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/demo.md",
-    "title": "/blob/main/docs/demo.md",
-    "count": 3,
-    "uniques": 3
+    "count": 12,
+    "uniques": 11
    },
    {
     "path": "/IanWesterGitHub/airframes-mcp/blob/main/README.md",
@@ -360,20 +357,14 @@
     "uniques": 1
    },
    {
-    "path": "/IanWesterGitHub/airframes-mcp/graphs/traffic",
-    "title": "/graphs/traffic",
+    "path": "/IanWesterGitHub/airframes-mcp/blob/main/docs/demo.md",
+    "title": "/blob/main/docs/demo.md",
     "count": 1,
     "uniques": 1
    },
    {
     "path": "/IanWesterGitHub/airframes-mcp/issues/61",
     "title": "/issues/61",
-    "count": 1,
-    "uniques": 1
-   },
-   {
-    "path": "/IanWesterGitHub/airframes-mcp/pulse",
-    "title": "/pulse",
     "count": 1,
     "uniques": 1
    }
@@ -547,8 +538,14 @@
    "stars": 5,
    "forks": 0,
    "watchers": 0
+  },
+  "2026-12-30": {
+   "image_downloads_total": 1317,
+   "stars": 5,
+   "forks": 0,
+   "watchers": 0
   }
  },
- "updated_at": "2026-12-29T05:23:21Z",
+ "updated_at": "2026-12-30T05:23:39Z",
  "notes": "views_daily/clones_daily are per UTC day from GitHub (kept here beyond GitHub's 14 days); last_14_days referrers/pages are GitHub's rolling 14-day totals; image_downloads_total is the package page's all-time count and includes the maintainer's own pulls."
 }
