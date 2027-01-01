@@ -27,4 +27,5 @@ ENTRYPOINT ["airframes-mcp"]
 
 LABEL org.opencontainers.image.source="https://github.com/IanWesterGitHub/airframes-mcp" \
       org.opencontainers.image.description="Unofficial MCP server for the Airframes.io API" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="MIT" \
+      io.modelcontextprotocol.server.name="io.github.IanWesterGitHub/airframes-mcp"
