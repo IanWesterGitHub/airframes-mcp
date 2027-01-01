@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.IanWesterGitHub/airframes-mcp",
+  "title": "Airframes.io (unofficial)",
+  "description": "Unofficial, read-only Airframes.io look-ups: aircraft, flights, ACARS messages, feeder stations",
+  "version": "0.16.1",
+  "repository": {
+    "url": "https://github.com/IanWesterGitHub/airframes-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/ianwestergithub/airframes-mcp:0.16.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "AIRFRAMES_API_KEY",
+          "description": "Your own Airframes API key (free, read-only is enough), created in your account on airframes.io",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

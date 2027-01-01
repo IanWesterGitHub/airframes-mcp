@@ -40,3 +40,11 @@ If you change how the server calls the Airframes API, it's worth running the liv
 ```bash
 AIRFRAMES_API_KEY=af_... AIRFRAMES_LIVE=1 pytest -m live tests/live -v
 ```
+
+## Releasing (maintainer)
+
+1. Set the new version in `pyproject.toml`, `src/airframes_mcp/__init__.py` and `server.json` (twice: `version` and the image tag in `identifier`). The tests fail if they don't match.
+2. Merge to `main`.
+3. On GitHub, open **Releases → Draft a new release**, create a tag such as `v0.16.1` on `main`, and publish it.
+
+CI then builds the versioned image and lists that version in the [official MCP Registry](https://registry.modelcontextprotocol.io). A published registry version can't be edited, so check `server.json` first; to change anything, release a new version.
